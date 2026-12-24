@@ -2,7 +2,7 @@
 from pathlib import Path
 import json, math, struct, zlib, hashlib
 import numpy as np
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely import constrained_delaunay_triangles, union_all
 
 root=Path(__file__).resolve().parents[1]/'runtime'
@@ -85,6 +85,17 @@ def texture(kind):
         pits=np.clip(-fine-1.45,0,1)
         relief-=pits*.35
         v-=21*pits+10*stain
+        if kind=='stone':
+            # Mamposteria irregular periodica con juntas rehundidas.
+            best=np.full_like(x,9.);second=best.copy();tone=np.zeros_like(x)
+            for cx,cy,t in rng.random((21,3)):
+                r=np.hypot((x-cx+.5)%1-.5,(y-cy+.5)%1-.5)
+                tone=np.where(r<best,46*t-23,tone)
+                second=np.minimum(second,np.maximum(best,r))
+                best=np.minimum(best,r)
+            joint=np.clip(1-(second-best)/.022,0,1)
+            v+=tone-76*joint
+            relief-=joint*2.3
         if kind=='slabs':
             # Cuatro paños por tesela para que las manchas no se repitan en cada losa.
             v=.68*v+fine*3
@@ -108,7 +119,7 @@ def texture(kind):
     return [png(np.clip(np.rint(m/q)*q,0,255).astype('uint8'))
             for m,q in ((rgb,2),(normal,4),(orm,4))]
 
-doc=dict(asset=dict(version='2.0',generator='LagoRanco3D P07.1',extras=dict(osm='184516327',anchorXZ=A.tolist(),provisional=True)),
+doc=dict(asset=dict(version='2.0',generator='LagoRanco3D P07.2',extras=dict(osm='184516327',anchorXZ=A.tolist(),provisional=True)),
          scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],accessors=[],bufferViews=[],materials=[],textures=[],images=[])
 binary=bytearray()
 def view(raw):
@@ -126,7 +137,7 @@ def accessor(values,kind):
     doc['accessors'].append(item)
     return len(doc['accessors'])-1
 
-for kind in ('slabs','concrete','wood','metal'):
+for kind in ('slabs','concrete','wood','metal','stone'):
     for label,raw in zip(('color','normal','roughness'),texture(kind)):
         doc['images'].append(dict(name=kind+'-'+label,bufferView=view(raw),mimeType='image/png'))
         doc['textures'].append(dict(source=len(doc['textures'])))
@@ -137,7 +148,8 @@ def material(name,color,rough=.98,metal=0,tex=3):
     pbr['metallicRoughnessTexture']=dict(index=3*tex+2)
     mats[name]=len(doc['materials'])
     doc['materials'].append(dict(name=name,pbrMetallicRoughness=pbr,doubleSided=True,
-        normalTexture=dict(index=3*tex+1,scale=[.85,.67,.72,.45][tex])))
+        normalTexture=dict(index=3*tex+1,scale=[.85,.67,.72,.45,.9][tex])))
+material('Piedra',[.94,.93,.87],tex=4)
 material('Losas',[.94,.96,1],tex=0)
 material('Hormigon',[.81,.83,.87],tex=1)
 material('Humedad',[.25,.29,.26],.53,tex=1)
@@ -158,7 +170,7 @@ def face(mat,pts,normal,uv=None):
     normals.extend([n]*len(pts))
     if uv is None:
         keep=np.argsort(abs(n))[:2]
-        uv=poly[:,keep]/2.1
+        uv=poly[:,keep]/(1.04 if mat=='Piedra' else 2.1)
     coords.extend(uv)
     for j in range(1,len(pts)-1):
         indices.extend([i,i+j+1,i+j] if reverse else [i,i+j,i+j+1])
@@ -172,12 +184,12 @@ def beam(mat,a,b,width,depth=None):
     v*=(depth or width)/2
     corners=[u+v,-u+v,-u-v,u-v]
     # Bisel interior de 12 mm en el hormigón. Mantener extremos y sección exterior.
-    if mat in ('Hormigon','Humedad'):
+    if mat in ('Hormigon','Humedad','Piedra'):
         corners=[]
         for i,j in ((1,1),(-1,1),(-1,-1),(1,-1)):
             pair=[i*(u-unit(u)*.012)+j*v,i*u+j*(v-unit(v)*.012)]
             corners.extend(pair if i!=j else pair[::-1])
-    post=mat=='Hormigon' and width==.29 and d[2]>.99
+    post=mat=='Piedra' and width==.29 and d[2]>.99
     top=b-d*.012 if post else b
     face(mat,[a+p for p in corners],-d)
     face(mat,[b+p*(.91 if post else 1) for p in corners],d)
@@ -237,23 +249,62 @@ slab(wood,'Tablas',.18)
 terrace=box(8,-8.3,19,-half)
 slab(terrace,'Tablas',.18,np.array([1.,0.]))
 
+lights=[(6,-1),(21,-1),(33.5,-1),(46,-1),(58.4,-1),(58.4,1)]
 posts=set()
 def redrail(a,b,steps,solid=True):
     a,b=np.array(a),np.array(b)
     barrier(a,b)
     def at(p,y):return (*p,level(*p)+y)
-    for p in np.linspace(a,b,steps+1):
+    points=np.linspace(a,b,steps+1)
+    if solid and a[0]>=6:
+        side=np.sign(a[1])
+        for p,q in zip(points,points[1:]):
+            if any(k==side and p[0]-.05<=s<=q[0]+.05 for s,k in lights):continue
+            u=p[1]-side*.28
+            lo,hi=p[0]+.17,q[0]-.17
+            beam('Hormigon',(lo,u,height+.405),(hi,u,height+.405),.46,.095)
+            for t in [lo+.34,hi-.34]:
+                beam('Hormigon',(t,u,height),(t,u,height+.36),.16,.36)
+            walls.append([world([lo,u-side*.145]),world([hi,u-side*.145]),height,height,.46])
+    for p in points:
         if tuple(p) in posts:continue
         posts.add(tuple(p))
-        beam('Hormigon' if solid else 'Rojo',at(p,0),at(p,1.04),.29 if solid else .065)
+        beam('Piedra' if solid else 'Rojo',at(p,0),at(p,1.04),.29 if solid else .065)
     for h in ([.35,.78] if solid else [.19,.57,1.04]):
         pipe('Rojo',at(a,h),at(b,h),.036)
     if solid:beam('Hormigon',at(a,.08),at(b,.08),.32,.16)
 
 for side in [-1,1]:
     # Dejar libre la confluencia oblicua del acceso peatonal 1175111768.
-    for start,finish in ([(.8,6),(6,8),(19,L)] if side<0 else [(.8,6),(6,L)]):
+    for start,finish in ([(.8,6),(6,8),(19,L)] if side<0 else [(8,L)]):
         redrail((start,side*3.72),(finish,side*3.72),max(1,round((finish-start)/3.45)))
+# P07.2: terraza junto al sauce. Mantener las coordenadas P08B y P08C.
+tree=next(t for t in json.loads((root/'vegetacion.json').read_bytes())['arboles'] if t['modelo']=='colgante')
+tx,tu=frame@(np.array(tree['xz'])-A)
+opening=Point(tx,tu).buffer(tree['radio_m']+.15,quad_segs=10)
+for j in range(8):
+    slab(box(j,half,j+1,9.65).difference(opening),'Tablas',.19,np.array([1.,0.]))
+for a,b in zip(opening.exterior.coords,list(opening.exterior.coords)[1:]):
+    beam('Canto',(*a,level(*a)-.095),(*b,level(*b)-.095),.019,.19)
+    barrier(a,b)
+redrail((8,half),(8,9.65),3,False)
+redrail((8,9.65),(0,9.65),4,False)
+for j in [1,4,7.7]:
+    beam('Negro',(j,4.1,level(j,4.1)-.24),(j,9.5,level(j,9.5)-.24),.16,.16)
+    beam('Negro',(j,9.3,0),(j,9.3,level(j,9.3)-.21),.16)
+bench=next(t for t in json.loads((root/'mobiliario.json').read_bytes())['instancias'] if t['id']=='banca-1')
+bx,bu=frame@(np.array(bench['xz'])-A)
+for offset in [-.72,.72]:
+    for side in [-1,1]:
+        beam('Negro',(bx+side*.25,bu+offset,height),(bx+side*.17,bu+offset,height+.43),.06)
+    beam('Negro',(bx-.28,bu+offset,height+.4),(bx+.25,bu+offset,height+.4),.058)
+    beam('Negro',(bx+.14,bu+offset,height+.39),(bx+.29,bu+offset,height+.93),.055)
+for i in range(4):
+    x=bx-.21+i*.117
+    beam('Tablas',(x,bu-1.01,height+.46),(x,bu+1.01,height+.46),.112,.052)
+for i in range(2):
+    x=bx+.16+i*.042
+    beam('Tablas',(x,bu-1.01,height+.65+i*.17),(x,bu+1.01,height+.65+i*.17),.05,.14)
 for a,b in [((8,-half),(8,-8.3)),((8,-8.3),(19,-8.3)),((19,-8.3),(19,-half))]:
     redrail(a,b,math.ceil(math.dist(a,b)/2.6),False)
 for s in [8.25,11.7,15.3,18.75]:
@@ -301,7 +352,7 @@ for t in np.linspace(3.8,18.2,6):
 for s in (L+.25,L+3.08):beam('Negro',(s,-3.75,height-.31),(s,3.75,height-.31),.16)
 
 # Mástiles blancos, cruceta superior, brazo interior y cabeza plana.
-for s,side in [(6,-1),(21,-1),(33.5,-1),(46,-1),(58.4,-1),(58.4,1)]:
+for s,side in lights:
     u=3.29*side
     barrier((s-.13,u),(s+.13,u))
     beam('Hormigon',(s,u,height),(s,u,height+.22),.42)
@@ -314,7 +365,7 @@ for s,side in [(6,-1),(21,-1),(33.5,-1),(46,-1),(58.4,-1),(58.4,1)]:
     beam('Negro',(s,u-side*.7,height+3.987),(s,u-side*1.11,height+3.987),.14,.024)
 
 contact=union_all([Polygon([(x,z) for x,y,z in tri]) for tri in floor])
-assert contact.geom_type=='Polygon' and not contact.interiors, 'Revisar juntas de piso'
+assert contact.geom_type=='Polygon' and len(contact.interiors)==1, 'Revisar juntas de piso'
 for name,(positions,normals,uvs,indices) in batches.items():
     assert len(positions)<65536 and np.isfinite(positions).all()
     # Variación del material por altura y posición, sin desplazar los apoyos.
@@ -338,6 +389,6 @@ meta=json.dumps(doc,separators=(',',':'),allow_nan=False).encode()
 meta+=b' '*(-len(meta)%4)
 glb=struct.pack('<4sIIII',b'glTF',2,28+len(meta)+len(binary),len(meta),0x4e4f534a)+meta+struct.pack('<I4s',len(binary),b'BIN\0')+binary
 (root/'muelle.glb').write_bytes(glb)
-collider=dict(id='184516327',anchor=A.tolist(),floor=floor,walls=walls,sha256=hashlib.sha256(glb).hexdigest())
+collider=dict(id='184516327',anchor=A.tolist(),floor=floor,walls=walls,benchY=height,sha256=hashlib.sha256(glb).hexdigest())
 (root/'muelle.json').write_text(json.dumps(collider,separators=(',',':')),encoding='utf8')
 print(len(glb),sum(len(b[3])//3 for b in batches.values()),len(floor),len(walls),wood.wkt[:350])

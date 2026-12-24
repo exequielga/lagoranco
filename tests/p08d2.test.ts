@@ -1,3 +1,4 @@
+import { settings } from '../src/player/config'
 import { expect, test } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { createWorld } from '../src/world'
@@ -54,7 +55,7 @@ test.each([false,true])('dos portones y recorrido del patio de la feria, tercera
       const n=Math.ceil(length*30)
       player.yaw=Math.atan2(a-p.x,b-p.z)
       for(let i=0;i<n;i++){
-        const dt=length/n/1.6
+        const dt=length/n/settings.walk
         player.advance(dt,1,0,false)
         rig.update(player,third,dt,i===0)
         expect(Number.isFinite(camera.position.y)).toBe(true)

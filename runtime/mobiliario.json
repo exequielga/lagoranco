@@ -167,6 +167,63 @@
         "184516326"
       ],
       "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "banca-5",
+      "modelo": "banca",
+      "xz": [
+        617.5577,
+        370.7297
+      ],
+      "rumbo_deg": 328.503,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "110958",
+        "214027"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "banca-6",
+      "modelo": "banca",
+      "xz": [
+        628.9673,
+        378.9053
+      ],
+      "rumbo_deg": 328.503,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "110958",
+        "214027"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "banca-7",
+      "modelo": "banca",
+      "xz": [
+        638.75,
+        385.9082
+      ],
+      "rumbo_deg": 328.503,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "110958",
+        "214027"
+      ],
+      "confianza": "forma media, posicion baja"
     }
   ],
   "existentes": [

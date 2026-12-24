@@ -6,18 +6,36 @@
 <title>Lago Ranco 3D · Muelle y costanera</title>
 <link rel="icon" href="data:,">
 </head>
-<body>
+<body data-screen="home">
 <header><h1><svg width="38" height="32" viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 19 13 5l8 10 6-7 9 11M2 23q4-3 9 0t9 0 9 0 8 0M2 29q4-3 9 0t9 0 9 0 8 0"/></svg>Lago Ranco <span>3D</span></h1>
-<nav><button data-view="explorar">Explorar</button><button data-view="superficies">Superficies</button><button data-view="costanera">Costanera</button><button data-view="acceso">Acceso</button><button data-view="aerea">Aérea</button><button data-view="libre">Orilla · Libre</button><button data-view="comparar">Comparar</button></nav>
+<nav><button data-view="explorar">Volver al juego</button><button data-view="superficies">Superficies</button><button data-view="costanera">Costanera</button><button data-view="acceso">Acceso</button><button data-view="aerea">Aérea</button><button data-view="libre">Orilla · Libre</button><button data-view="comparar">Comparar</button></nav>
 <small>UTM 18S　/　EPSG:32718</small></header>
 <main>
 <canvas tabindex="0" aria-label="Vista tridimensional de la costanera"></canvas>
-<div id="walkHud">
-<div id="location"></div>
-<div id="credit">“Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Pose adaptada</div>
-<button id="resume">Iniciar recorrido · Capturar ratón</button>
+<section id="menu" aria-label="Menú del juego">
+<div class="brand"><svg width="38" height="32" viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 19 13 5l8 10 6-7 9 11M2 23q4-3 9 0t9 0 9 0 8 0M2 29q4-3 9 0t9 0 9 0 8 0"/></svg> <span>LOS RÍOS &nbsp; / &nbsp; CHILE</span></div>
+<div id="actions">
+<div id="homeTitle"><h2>Lago Ranco <sup>3D</sup></h2><p>Muelle y costanera</p></div>
+<h2 id="paused">En pausa</h2>
+<button id="resume" disabled>Preparando sector…</button>
+<button id="options">Configuración</button>
+<button id="home">Volver al inicio</button>
 </div>
-<svg id="map" aria-hidden="true"></svg>
+<div id="preferences" hidden>
+<h2>Configuración</h2>
+<label>Cámara<select id="perspective"><option value="third">Tercera persona</option><option value="first">Primera persona</option></select></label>
+<label>Sensibilidad<input id="sensitivity" type="range" min="1" max="5" step=".25" value="2"></label>
+<label>Calidad gráfica<select id="quality"><option value="bajo">Baja</option><option value="medio">Media</option><option value="alto">Alta</option></select></label>
+<button hidden id="applyQuality">Aplicar y reiniciar</button>
+<button id="full">Pantalla completa</button>
+<button data-view="superficies">Diagnóstico</button>
+<button id="back">Volver</button>
+</div>
+<div id="credit">“Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Pose adaptada</div>
+
+</section>
+<aside id="keys"><span><b id="look"></b>　 <kbd>WASD</kbd> Mover　 <kbd>Shift</kbd> Correr　 <kbd>C</kbd> Cámara　 <kbd>R</kbd> Volver　 <kbd>Esc</kbd> Pausa　 </span><kbd>H</kbd> Ayuda</aside>
+<div id="location" hidden></div><svg id="map" aria-hidden="true"></svg>
 <details open>
 <summary>Capas de diagnóstico</summary>
 <select id="pierView" aria-label="Vistas del muelle">

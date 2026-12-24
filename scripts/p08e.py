@@ -31,7 +31,7 @@ def accessor(values,kind):
 raw=(root/"mobiliario.glb").read_bytes()
 size=struct.unpack_from("<I",raw,12)[0]
 source=json.loads(raw[20:20+size])
-for image in source["images"][3:]:
+for image in source["images"][3:9]:
     v=source["bufferViews"][image["bufferView"]]
     offset=28+size+v["byteOffset"]
     doc["images"].append(dict(name=image["name"],mimeType="image/png",bufferView=view(raw[offset:offset+v["byteLength"]])))
@@ -128,8 +128,7 @@ right=np.array([forward[1],-forward[0]])
 frame=np.stack([right,forward])
 def world(x,z):return (anchor+np.array([x,z])@frame).tolist()
 local=(np.array(part['vertices'])-anchor)@frame.T
-length=np.linalg.norm(tip-anchor)
-half=round(max(abs(local[:,0])),5)
+
 # Misma interpolación que P04/P05, solo en la junta inclinada del acceso.
 dem=read('muelle-costanera/elevacion.json')
 grid=np.array(dem['positions']).reshape(*dem['shape'],3)
@@ -148,6 +147,16 @@ seam={tuple(q) for q in wood if tuple(q) in map(tuple,part['vertices'])}
 assert len(seam)==3
 ys=np.array([surface(p)-level if tuple(p) in seam else 0. for p in part['vertices']])
 tris=np.array(part['indices']).reshape(-1,3)
+# P08E.1. Mantener los tres contactos originales y ensanchar pasado el umbral.
+length=16.2
+half=2.12
+mouth=1.5
+join=sorted(i for i,p in enumerate(part['vertices']) if tuple(p) in seam)
+join.sort(key=lambda i:local[i,0])
+local=np.array([*local[join],[-mouth,1.1],[mouth,1.1],
+                [-half,2.4],[half,2.4],[-half,length],[half,length]])
+ys=np.array([*ys[join],0,0,0,0,0,0])
+tris=np.array([[0,1,3],[1,2,4],[1,4,3],[3,4,5],[4,6,5],[5,6,7],[6,8,7]])
 outline=union_all([Polygon(local[t]) for t in tris])
 def deck(x,z,dy=0):
     for t in tris:
@@ -173,7 +182,7 @@ for j in range(n):
         face('Liston',[deck(x,z),deck(u,v),deck(u,v,-.07),deck(x,z,-.07)],[v-z,x-u,0])
 finish('Tablero')
 # 072320 y 072413. Dos niveles de cruces, largueros y travesaños.
-rows=np.linspace(.52,length-.13,5)
+rows=np.linspace(.52,length-.13,9)
 bottom=-level-.12
 mid=-level*.53
 def cross(a,b):
@@ -182,20 +191,22 @@ def cross(a,b):
             beam('Acero',(*left,lo),(*rightpoint,hi),.051,.057)
     beam('Acero',(*a,mid),(*b,mid),.075)
     beam('Mojado',(*a,bottom+.04),(*b,bottom+.04),.064)
-for x in [-1.32,0,1.32]:
-    beam('Acero',(x,.38,-.14),(x,length,-.14),.135,.14)
-    for z in rows:
+for i,z in enumerate(rows):
+    span=1.32 if i==0 else half-.16
+    beam('Acero',(-span-.12,z,-.236),(span+.12,z,-.236),.128,.09)
+    for side in [-1,0,1]:
+        x=side*span
         beam('Acero',(x,z,-level+.32),(x,z,-.17),.127)
         beam('Mojado',(x,z,bottom-.2),(x,z,-level+.32),.127)
         beam('Acero',(x,z,-.29),(x,z,-.205),.194)
-    for a,b in zip(rows,rows[1:]):
-        if x:cross((x,a),(x,b))
-for z in rows:
-    beam('Acero',(-1.46,z,-.236),(1.46,z,-.236),.128,.09)
-    for x in [-1.32,0]:cross((x,z),(x+1.32,z))
-    for x in [-1.32,1.32]:
-        for h in [mid,-.22]:
-            pipe('Pernos',(x,z,h),(x*1.062,z,h),.026)
+        if side:
+            cross((0,z),(x,z))
+            for h in [mid,-.22]:
+                pipe('Pernos',(x,z,h),(x+side*.083,z,h),.026)
+        if i:
+            prev=side*(1.32 if i==1 else span)
+            beam('Acero',(prev,rows[i-1],-.14),(x,z,-.14),.135,.14)
+            if side:cross((prev,rows[i-1]),(x,z))
 finish('Soporte')
 # Los cierres laterales nacen en el corte OSM. Se deja abierto el acceso.
 segments=[]
@@ -214,9 +225,11 @@ def guard(a,b):
         beam('Oxido',(*a,h),(*b,h),w,d)
 e=length-.084
 for side in [-1,1]:
-    x=(half-.075)*side
+    x=(mouth-.075)*side
     start=outline.intersection(box(x-.001,-1,x+.001,1)).bounds[1]+.065
-    guard((x,start),(x,e))
+    guard((x,start),(x,1.1))
+    guard((x,1.1),(side*(half-.075),2.4))
+    guard((side*(half-.075),2.4),(side*(half-.075),e))
     if side<0:
         # Encuentro con el último poste del paseo sin prolongar el eje.
         link=(np.array(paving['baranda'][-1])-anchor)@frame.T
@@ -225,8 +238,8 @@ for side in [-1,1]:
             beam('Oxido',(*link,h),(x,start,h),w,d)
         beam('Oxido',(*link,0),(*link,1.014),.075)
 
-guard((1.425,e),(-1.425,e))
-beam('Oxido',(-1.425,e,0),(-1.425,e,1.012),.084)
+guard((half-.075,e),(-half+.075,e))
+beam('Oxido',(-half+.075,e,0),(-half+.075,e,1.012),.084)
 finish('Defensa')
 binary.extend(bytes(-len(binary)%4))
 doc['buffers']=[dict(byteLength=len(binary))]
@@ -235,6 +248,65 @@ meta+=b' '*(-len(meta)%4)
 glb=struct.pack('<4sIIII',b'glTF',2,28+len(meta)+len(binary),len(meta),0x4e4f534a)+meta+struct.pack('<I4s',len(binary),b'BIN\0')+binary
 (root/'muelle2.glb').write_bytes(glb)
 spec=dict(id=ident,anchor=anchor.tolist(),yaw=math.atan2(*forward),level=level,segments=segments,
-          length=length,width=half*2,source='OSM P03 / contacto P05. Secciones y alturas visuales estimadas.')
+          length=length,width=half*2,deck=[[ *world(*p),float(y+level)] for p,y in zip(local,ys)],
+          indices=tris.flatten().tolist(),source='OSM P03 / contacto P05. Secciones y alturas visuales estimadas.')
 (root/'muelle2.json').write_text(json.dumps(spec,indent=1),encoding='utf8')
 print(len(glb),np.linalg.norm(tip-base),length,level,n)
+# Corrección visual 110646/110548 sobre caras derivadas. P03 y P05 inmutables.
+import shapely as sh
+from shapely.geometry import LineString
+soil=read('playa.json')['suelo']
+coast=read('muelle-costanera/agua.json')['riberas']['lago']['coordinates']
+line=LineString((np.array(coast[4:9])-anchor)@frame.T)
+mouthZ=float(local[2,1])
+wallZ=5.8
+start=7.
+end=67.
+def nearWater(x):
+    return line.intersection(LineString([(x,-1),(x,31)])).y
+def rise(x,z):
+    return min(1,max(0,(x-2)/5),max(0,(end-x)/5))*min(1,max(0,(z-1.25)/3.6))
+def grade(x,z):
+    y=surface(world(x,z))
+    target=1.85+1.22*min(1,max(0,(x-start)/18))
+    return float(y+max(0,target-y)*rise(x,z))
+walk=box(1.5,mouthZ,start,31)
+sand=box(start,wallZ,end,31)
+top=box(2,1.25,end,wallZ).difference(walk)
+result={k:dict(vertices=[],indices=[]) for k in ['paseo','cala','resto']}
+skip=[]
+def emit(poly,k):
+    if poly.area<1e-9:return
+    out=result[k]
+    for tri in sh.constrained_delaunay_triangles(poly).geoms:
+        if tri.area<1e-8:continue
+        for x,z in list(orient_polygons(tri).exterior.coords)[:3]:
+            y=grade(x,z)
+            if k=='cala':
+                d=line.distance(sh.Point(x,z))
+                y=surface(world(x,z))
+                f=np.clip((end-x)/5,0,1)
+                y=float(y*(1-f)+min(y,.045+.082*d)*f)
+            out['indices'].append(len(out['vertices']))
+            out['vertices'].append([round(q,6) for q in [*world(x,z),y]])
+region=sh.union_all([walk,top,sand])
+for j,t in enumerate(np.array(soil['indices']).reshape(-1,3)):
+    tri=Polygon((np.array(soil['vertices'])[t]-anchor)@frame.T)
+    if not tri.intersects(region):continue
+    skip.append(j)
+    emit(tri.difference(region),'resto')
+    for part,k in [(top,'paseo'),(sand,'cala')]:
+        clipped=tri.intersection(part)
+        if clipped.area<1e-9:continue
+        a,b,c,d=clipped.bounds
+        for x in range(int(a),int(c)+1):
+            for z in range(int(b),int(d)+1,2):
+                emit(clipped.intersection(box(x,z,x+1,z+2)),k)
+for out in result.values():
+    pts,indices=np.unique(out['vertices'],axis=0,return_inverse=True)
+    out.update(vertices=pts.tolist(),indices=indices.flatten().tolist())
+# Perímetro elevado con retranqueo rectangular junto al arranque.
+edge=[(1.5,mouthZ),(7,mouthZ),(7,1.25),(7,3.25),(7,4.85)]+[(x,wallZ) for x in range(7,68)]
+result.update(skip=skip,edge=[[*world(x,z),grade(x,z)] for x,z in edge],
+    shore=[world(1.5,mouthZ),world(7,mouthZ),world(7,nearWater(7))])
+(root/'ensenada.json').write_text(json.dumps(result,separators=(',',':')),encoding='utf8')

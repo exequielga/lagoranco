@@ -50,9 +50,9 @@ export function replacePlatform(scene:Scene){
   collider('P07:piso',deck,triangles)
   const rails:number[]=[], faces:number[]=[]
   for(const wall of pier.walls){
-    const [a,b,h,k]=wall as [number[],number[],number,number]
+    const [a,b,h,k,rise=1.08]=wall as [number[],number[],number,number,number?]
     const i=rails.length/3
-    rails.push(a[0]!,h,a[1]!,b[0]!,k,b[1]!,a[0]!,h+1.08,a[1]!,b[0]!,k+1.08,b[1]!)
+    rails.push(a[0]!,h,a[1]!,b[0]!,k,b[1]!,a[0]!,h+rise,a[1]!,b[0]!,k+rise,b[1]!)
     faces.push(i,i+1,i+2,i+1,i+3,i+2,i+2,i+1,i,i+2,i+3,i+1)
   }
   collider('P07:barandas',rails,faces).metadata={segments:pier.walls}

@@ -7,7 +7,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh'
 import type {Surface,Point} from './surface'
 
 // 214010 y 214027. 214048 se puede comparar sin atribuirle un tramo o una fecha.
-export function promenadeRail(scene:Scene,s:Surface,points:Point[],tubular=false){
+export function promenadeRail(scene:Scene,s:Surface,points:Point[],tubular=false,elevations?:number[]){
   const sun=scene.getLightByName('Sol costanera')!
   const bars:number[]=[],posts:number[]=[]
   const segmentList:[Point,Point][]=[]
@@ -15,21 +15,22 @@ export function promenadeRail(scene:Scene,s:Surface,points:Point[],tubular=false
     const rotation=Quaternion.RotationYawPitchRoll(yaw,0,tilt)
     out.push(...Matrix.Compose(new Vector3(w,h,d),rotation,new Vector3(x,y,z)).asArray())
   }
-  const line=s.split(points)
+  const line=elevations?points:s.split(points)
   for(let i=1;i<line.length;i++){
     const a=line[i-1]!,b=line[i]!
     const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
     if(len<.001)continue
     const yaw=Math.atan2(-dz,dx),x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
-    const y=s.height(x,z),dy=s.height(...b)-s.height(...a)
+    const h0=elevations?.[i-1]??s.height(...a),h1=elevations?.[i]??s.height(...b)
+    const y=(h0+h1)/2,dy=h1-h0
     const slope=Math.atan2(dy,len),length=Math.hypot(len,dy)
     const count=Math.ceil(len/(tubular?2.7:.145))
     if(len>.06)for(let j=0;j<count;j++){
       const u=a[0]+dx*j/count,v=a[1]+dz*j/count
       const w=tubular?.18:.058
-      add(posts,w,1.08,w,u,s.height(u,v)+.51,v,yaw)
+      add(posts,w,1.08,w,u,h0+dy*j/count+.51,v,yaw)
     }
-    if(i===line.length-1)add(posts,.11,1.08,.11,b[0],s.height(...b)+.51,b[1],yaw)
+    if(i===line.length-1)add(posts,.11,1.08,.11,b[0],h1+.51,b[1],yaw)
     for(const h of tubular?[.46,.93]:[.13,1.037]){
       add(bars,length,.058,.074,x,y+h,z,yaw,slope)
     }
@@ -47,6 +48,7 @@ export function promenadeRail(scene:Scene,s:Surface,points:Point[],tubular=false
   red.roughness=.68;red.metallic=.24
   const uprights=CreateBox('Costa:verticales',{},scene)
   const rails=tubular?CreateCylinder('Costa:tubos',{height:1,diameter:1,tessellation:10},scene):CreateBox('Costa:pasamanos',{},scene)
+  if(elevations)rails.name='Costa:ensenada'
   rails.metadata={segments:segmentList}
   if(tubular){
     rails.bakeTransformIntoVertices(Matrix.RotationZ(Math.PI/2))

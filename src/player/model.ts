@@ -4,7 +4,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { contactShadow } from './contact'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Walker } from './controller'
 import { settings } from './config'
@@ -28,16 +28,35 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
     if(!node) throw Error('Falta '+name)
     return {node,rest:node.position.clone(),lock:undefined as Vector3|undefined}
   })
+  const chest=assets.transformNodes.find(t=>t.name==='Chest')
+  const head=assets.transformNodes.find(t=>t.name==='Head')
+  let lean=0
   let gait=new Gait()
   root.setEnabled(false)
   return {
     show(visible:boolean){root.setEnabled(visible);shadow(root.position,visible)},
     update(walker:Walker,dx:number,dz:number,dt:number,reset:boolean){
-      if(reset){gait=new Gait();root.rotation.y=walker.yaw;feet.forEach(f=>f.lock=undefined)}
+      if(reset){lean=0;gait=new Gait();root.rotation.y=walker.yaw;feet.forEach(f=>f.lock=undefined)}
       const distance=Math.hypot(dx,dz)
+      const previous=root.rotation.y
       if(distance>.00001) root.rotation.y=angleTowards(root.rotation.y,Math.atan2(dx,dz),dt)
       gait.update(dt,distance)
       pose(gait)
+      if(dt>0){
+        const turn=Math.max(-1,Math.min(1,(root.rotation.y-previous)/(dt*5)))
+        lean+=(turn*gait.motion-lean)*(1-Math.exp(-dt*10))
+      }
+      if(chest?.rotationQuaternion){
+        const q=chest.rotationQuaternion
+        q.multiplyInPlace(Quaternion.RotationYawPitchRoll(.12*lean,.043*gait.sprint,-.095*lean))
+      }
+      if(head?.rotationQuaternion){
+        const rest=1-gait.motion
+        const breath=gait.idle*Math.PI*2
+        const glance=.065*Math.sin(breath)*rest
+        head.rotationQuaternion.multiplyInPlace(Quaternion.RotationYawPitchRoll(
+          glance+.16*lean,.017*Math.cos(breath)*rest,.045*lean))
+      }
       const p=walker.position
       root.position.set(p.x,p.y-settings.eye,p.z)
       // Talón y punta en el sistema local del tobillo del GLB.
@@ -64,8 +83,11 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
         const shift=foot.lock?.subtract(ankle)??Vector3.Zero()
         shift.y=0
         const length=shift.length()
-        if(length>.055)shift.scaleInPlace(.055/length)
-        shift.scaleInPlace(Math.max(0,1-gap/.055)*gait.motion)
+        // Soltar gradualmente al despegar, antes de alcanzar la extension maxima.
+        const contact=Math.max(0,1-gap/.055)
+        const reach=.067-.018*Math.abs(lean)
+        if(length>reach)shift.scaleInPlace(reach/length)
+        shift.scaleInPlace(contact*contact*(3-2*contact)*gait.motion)
         shift.y=-correction
         const local=Vector3.TransformNormal(shift,node.parent!.getWorldMatrix().clone().invert())
         node.position.addInPlace(local)

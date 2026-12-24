@@ -58,11 +58,13 @@ export function diagnostics(scene:Scene,data:Sector,s:Surface,activate:(mode:str
     activate(mode)
   }
   buttons.forEach(btn=>btn.addEventListener('click',()=>select(btn.dataset.view!),{signal}))
+  document.getElementById('resume')!.addEventListener('click',()=>select('explorar'),{signal})
+  document.getElementById('home')!.addEventListener('click',()=>select('inicio'),{signal})
   const view=new URLSearchParams(location.search).get('vista')
   if (matchMedia('(max-width:620px)').matches) document.querySelector('details')!.open=false
   const preset=view && Object.hasOwn(pierViews,view)
   if(preset)document.querySelector('details')!.open=false
-  select(view && (preset||Array.from(buttons).some(b=>b.dataset.view===view))?view:'explorar')
+  select(view && (preset||Array.from(buttons).some(b=>b.dataset.view===view))&&view!=='explorar'?view:'inicio')
   const identity=Matrix.Identity()
   const viewport=new Viewport(0,0,1,1)
   let last=''

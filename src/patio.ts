@@ -29,7 +29,14 @@ export function patioContacts(scene:Scene){
   const floor=(x:number,z:number,ground:number)=>{
     const dx=x-anchor[0]!,dz=z-anchor[1]!
     const u=dx*c-dz*s,v=dx*s+dz*c
-    if(Math.abs(u)>platform[0]!/2||v>platform[1]!/2||v< -7.6)return ground
+    if(v>platform[1]!/2||v< -7.6)return ground
+    if(Math.abs(u)>platform[0]!/2){
+      const i=patio.profile.findIndex(point=>point[1]!>=v)
+      if(i<=0)return ground
+      const [x,z]=patio.profile[i-1]! as [number,number]
+      const [a,b]=patio.profile[i]! as [number,number]
+      if(Math.abs(u)>x+(a-x)*(v-z)/(b-z))return ground
+    }
     const top=grade(u,v)
     if(v< -5.1){
       if(u>=-2.4&&u<=0)return Math.max(ground,top+.005+(v+5.1)*.18)

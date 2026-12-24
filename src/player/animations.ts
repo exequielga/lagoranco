@@ -15,10 +15,10 @@ export class Gait {
   sprint=0
   update(dt:number, distance:number){
     const speed=dt>0?distance/dt:0
-    const blend=1-Math.exp(-dt*15)
+    const blend=1-Math.exp(-dt*(speed>.1?19:13))
     this.motion+=(Math.min(1,speed/settings.walk)-this.motion)*blend
     const run=Math.min(1,Math.max(0,(speed-settings.walk)/(settings.run-settings.walk)))
-    this.sprint+=(run-this.sprint)*blend
+    this.sprint+=(run*run*(3-2*run)-this.sprint)*blend
     // Una vuelta por zancada completa. La fase no avanza contra un límite.
     this.phase=(this.phase+distance/(1.8+1.05*this.sprint))%1
     this.idle=(this.idle+dt/4)%1

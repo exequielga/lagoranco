@@ -1,3 +1,4 @@
+import { settings } from '../src/player/config'
 import { expect, test } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { createWorld } from '../src/world'
@@ -37,6 +38,7 @@ test.each([false,true])('acceso al patio, mesas y retorno, tercera persona %s',t
     for(const side of [-1,1]){
       const row=stalls.filter(b=>Math.sign(b[0]!)===side)
       expect(row).toHaveLength(3)
+      expect(row.map(b=>Math.abs(b[0]!))).toEqual([5.59,8.24,5.59])
       for(const [i,b] of row.entries()){
         expect(Math.abs(b[1]!)+b[3]!/2).toBeLessThan(spec.platform[1]!/2)
         if(i)expect(b[1]!-row[i-1]![1]!).toBeGreaterThan(b[3]!)
@@ -45,6 +47,12 @@ test.each([false,true])('acceso al patio, mesas y retorno, tercera persona %s',t
     for(const [u,v] of spec.blocks){
       const [x,,z]=atPatio(u!,v!)
       expect(floor(x,z)).toBeUndefined()
+    }
+    for(const [width,v] of spec.profile as [number,number][]){
+      for(const u of [-width,width]){
+        const [x,,z]=atPatio(u,v)
+        expect(spec.level-.068*u+.064*v-s.height(x,z)).toBeGreaterThan(0)
+      }
     }
     for(let u=-8.8;u<8.8;u+=.2)for(let v=-5.1;v<=5.1;v+=.2){
       const [x,,z]=atPatio(u,v)
@@ -63,8 +71,8 @@ test.each([false,true])('acceso al patio, mesas y retorno, tercera persona %s',t
       w.yaw=Math.atan2(x-p.x,z-p.z)
       const n=Math.ceil(dist*30)
       for(let j=0;j<n;j++){
-        w.advance(dist/n/1.6,1,0,false)
-        rig.update(w,third,dist/n/1.6,j===0)
+        w.advance(dist/n/settings.walk,1,0,false)
+        rig.update(w,third,dist/n/settings.walk,j===0)
         expect(Number.isFinite(cam.position.y)).toBe(true)
       }
       expect(Math.hypot(x-p.x,z-p.z),[u,v].join(',')).toBeLessThan(.01)

@@ -1,3 +1,4 @@
+import {beachHeight} from './beach'
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture'
 import {Texture} from '@babylonjs/core/Materials/Textures/texture'
@@ -10,8 +11,9 @@ import type {Mesh} from '@babylonjs/core/Meshes/mesh'
 import type {Surface} from './surface'
 
 const palette={
-  hormigon:[161,158,151], sendero:[92,93,94], franja:[185,98,85], alerta:[211,174,94], solera:[151,147,132], madera:[153,127,99],
-  playa:[185,166,141], suelo:[153,143,109], parque:[92,132,60], roca:[125,123,121]
+  azul:[89,112,162], calzada:[130,131,129], estacionamiento:[146,147,142], pintura:[239,236,219], acera:[168,165,154],
+  hormigon:[161,158,151], sendero:[135,132,126], franja:[226,145,139], alerta:[247,218,124], solera:[151,147,132], madera:[153,127,99],
+  rojizo:[154,81,66], playa:[91,90,94], suelo:[153,143,109], parque:[92,132,60], roca:[125,123,121]
 }
 type Kind=keyof typeof palette
 function generator(seed:number){
@@ -60,13 +62,13 @@ function material(scene:Scene,key:Kind){
       tint+=relief*.28
     }else if(key==='franja'){
       relief*=.32
-      if(x%64<2 || y<4){relief=-.5;tint-=.22}
-    }else if(key==='hormigon'){
+      if(x%22<2 || (y+32*(Math.floor(x/22)%2))%64<2){relief=-.5;tint-=.22}
+    }else if(key==='hormigon'||key==='rojizo'){
       relief*=.45
       if(!x||!y){relief=-.45;tint-=.24}
     }else if(key==='playa'){
       relief+=Math.max(0,c+d*.4-.21)*1.6
-      tint+=grain*.25+b*.18
+      tint=a*.05+grain*.84+c*.36+Math.max(0,d-.23)*.93
     }else{
       relief+=b*.38
       tint+=grain*.21-a*.04
@@ -117,7 +119,7 @@ export function coastFinish(scene:Scene,s:Surface){
     apply(rock,'roca')
     const matrices:number[]=[],tones:number[]=[]
     for(let j=k;j<52;j+=4){
-      const t=(j+.5)/52,a=x+t*(u-x),b=z+t*(v-z),top=s.height(a,b)
+      const t=(j+.5)/52,a=x+t*(u-x),b=z+t*(v-z),top=beachHeight(s,a,b)
       // Apilar desde la l?nea de agua hasta la coronaci?n del corte P04.
       for(let y=.05;y<top+.2;y+=.36){
         const size=.34+random()*.28
@@ -134,6 +136,16 @@ export function coastFinish(scene:Scene,s:Surface){
         }
       }
     }
+    // Talud visible desde el sauce hasta el extremo del enrocado P08A.
+    for(let j=k;j<88;j+=4){
+      const a=650.5+(j%11)*.75+random()*.23,b=422.8+Math.floor(j/11)*1.17+random()*.48
+      const size=.39+random()*.34
+      const center=new Vector3(a,beachHeight(s,a,b)-.09,b)
+      matrices.push(...Matrix.Compose(new Vector3(size*1.32,size*.77,size*1.37),
+        Quaternion.RotationYawPitchRoll(random()*6,random(),random()),center).asArray())
+      const tint=.57+random()*.58
+      tones.push(tint,tint,tint,1)
+    }
     if(matrices.length){
       rock.thinInstanceSetBuffer('matrix',new Float32Array(matrices),16)
       rock.thinInstanceSetBuffer('color',new Float32Array(tones),4)
@@ -143,13 +155,17 @@ export function coastFinish(scene:Scene,s:Surface){
   return (mesh:Mesh,id:string,positions:number[])=>{
     const key=id as Kind
     const uv:number[]=[],colors:number[]=[]
-    const period=key==='playa'?4:key==='sendero'?1.32:key==='alerta'?.428:key==='franja'?1.12:key==='suelo'?9:3
+    const period=key==='playa'?2.35:key==='sendero'?1.32:key==='alerta'?.428:key==='franja'?1.12:key==='suelo'?9:3
     for(let i=0;i<positions.length;i+=3){
       const a=positions[i]!,b=positions[i+2]!
       if(key==='franja'||key==='alerta'){
         const angle=Math.atan2(354.6745-304.3189,584.094-502.8175)
         uv.push((a*Math.cos(angle)+b*Math.sin(angle))/period,(b*Math.cos(angle)-a*Math.sin(angle))/period)
       }else uv.push((a*.974-b*.227)/period,(a*.227+b*.974)/period)
+      if(key==='playa'){
+        uv[uv.length-2]!+=.14*Math.sin(a*1.78+b)
+        uv[uv.length-1]!+=.15*Math.cos(b*.83-a)
+      }
       let shade=.92+.055*Math.sin(a*.27+b*.17)+.04*Math.cos(b*.72-a*.09)
       if(key==='playa'||key==='suelo'||key==='parque'){
         const distance=Math.min(...s.coast.slice(1).map(([e,n],j)=>{
@@ -161,6 +177,20 @@ export function coastFinish(scene:Scene,s:Surface){
       }
       // El suelo junto al l?mite oeste de la playa comparte el tono de la grava.
       const beach=key==='suelo'?Math.max(0,1-Math.hypot(a-u,b-v)/18):0
+      if(key==='suelo' && a>628 && b>412 && a<710){
+        // Fundir la grava junto al enrocado sin mover el contorno de playa.
+        const blend=Math.min(1,Math.max(0,(b-412)/11),Math.max(0,(a-628)/10),Math.max(0,(710-a)/15))
+        colors.push(shade*(1-.74*blend),shade*(1-.69*blend),shade*(1-.47*blend),1)
+        continue
+      }
+      shade*=1-beach*.58
+      if(key==='playa'){
+        const dry=Math.min(1,Math.max(0,(positions[i+1]!-.1)/3.2))
+        const moss=mesh.name==='P05:borde'?dry*(.26+.22*Math.cos(a*2.5+b*.74))*Math.max(0,1-Math.abs(b-415)/7):0
+        shade*=(.76+.34*dry)*(.94+.09*Math.sin(a*.56+b*.75))
+        colors.push(shade*(1-.06*moss),shade*(1+.58*moss),shade*(1-.38*moss),1)
+        continue
+      }
       colors.push(shade*(1+.2*beach),shade*(1+.15*beach),shade*(1+.28*beach),1)
     }
     mesh.setVerticesData('uv',uv)

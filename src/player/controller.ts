@@ -11,7 +11,7 @@ export function groundIndex(scene:Scene, bounds:number[]):Ground {
   const cells = new Map<number,Ground[]>()
   const cell = (v:number) => Math.floor(v/10)
   const key = (i:number,j:number) => i*10000+j
-  const rails=['P07:barandas','P08E:barandas','Costa:pasamanos','Costa:tubos'].flatMap(name=>
+  const rails=['P07:barandas','P08E:barandas','Costa:pasamanos','Costa:tubos','Costa:ensenada'].flatMap(name=>
     scene.getMeshByName(name)?.metadata?.segments ?? [])
   const barriers=rails.map(([[x,z],[u,v]]:[[number,number],[number,number]])=>{
     const dx=u-x,dz=v-z
@@ -67,6 +67,27 @@ export function groundIndex(scene:Scene, bounds:number[]):Ground {
   }
 }
 
+
+// Integrar la velocidad media de cada intervalo evita depender de los FPS.
+export class Momentum {
+  private x=0
+  private z=0
+  stop(){this.x=this.z=0}
+  step(walker:Walker,dt:number,forward:number,right:number,run:boolean){
+    if(dt<=0)return
+    const speed=(run?settings.run:settings.walk)/Math.max(1,Math.hypot(forward,right))
+    const s=Math.sin(walker.yaw),c=Math.cos(walker.yaw)
+    const x=(forward*s+right*c)*speed,z=(forward*c-right*s)*speed
+    const rate=forward||right?settings.acceleration:settings.braking
+    const k=1-Math.exp(-rate*dt)
+    const vx=x+(this.x-x)*k/(dt*rate),vz=z+(this.z-z)*k/(dt*rate)
+    this.x+=(x-this.x)*k
+    this.z+=(z-this.z)*k
+    if(Math.hypot(this.x,this.z)<.01)this.stop()
+    walker.advance(dt,(vx*s+vz*c)/settings.run,(vx*c-vz*s)/settings.run,true)
+  }
+}
+
 export class Walker {
   readonly position=Vector3.Zero()
   yaw=0
@@ -104,7 +125,7 @@ export class Walker {
     const sx=Math.sin(this.yaw), cz=Math.cos(this.yaw)
     // Subpasos de hasta 3,9 cm. No recuperar tiempo perdido en pestañas suspendidas.
     const time=Math.min(.25,seconds)
-    const count=Math.ceil(time*90)
+    const count=Math.ceil(time*settings.run/.039)
     if(count<=0)return
     const dt=time/count
     const dx=(forward*sx+right*cz)*scale*dt

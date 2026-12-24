@@ -1,3 +1,6 @@
+import bay from '../runtime/ensenada.json'
+import {waterfront} from './waterfront'
+import {beachDetails,beachHeight} from './beach'
 import {environment} from './environment'
 import {promenadeRail} from './promenade'
 import {coastFinish} from './coast'
@@ -11,8 +14,9 @@ import { addPaving } from './paving'
 
 export function landscape(scene:Scene, data:Sector, s:Surface) {
   // Máscara horizontal OSM. Se comparte entre tierra y agua para no superponer caras.
-  const edge = s.coast.slice(1).map(([x,z],i)=>{
-    const [a,b]=s.coast[i]!
+  const coast=[...s.coast.slice(0,4),...bay.shore as [number,number][],...s.coast.slice(6)]
+  const edge = coast.slice(1).map(([x,z],i)=>{
+    const [a,b]=coast[i]!
     return 'if(z<='+z.toFixed(5)+') return mix('+a.toFixed(5)+','+x.toFixed(5)+
       ',(z-'+b.toFixed(5)+')/'+(z-b).toFixed(5)+');'
   }).join('\n')
@@ -48,8 +52,8 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
     return m
   }
   const {west:w,east:e,north:n,south:b}=s
-  const distances=s.coast.slice(1).map(([x,z],i)=>{
-    const [a,b]=s.coast[i]!
+  const distances=coast.slice(1).map(([x,z],i)=>{
+    const [a,b]=coast[i]!
     return `{vec2 q=p.xz-vec2(${a},${b});vec2 ab=vec2(${x-a},${z-b});
       dist=min(dist,length(q-ab*clamp(dot(q,ab)/dot(ab,ab),0.,1.)));}`
   }).join('\n')
@@ -62,14 +66,20 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   environment(scene,lake,shore,distances,w,n,typeof location==='undefined'?'':location.search)
   // Cierre visual entre la superficie plana y las caras del DSM en el corte OSM.
   const wall:number[]=[], faces:number[]=[]
-  for (const [x,z] of s.split(s.coast)) {
+  for (const [x,z] of s.split(coast)) {
     const i=wall.length/3
-    wall.push(x,0,z,x,s.height(x,z),z)
-    if(i) faces.push(i-2,i-1,i,i,i-1,i+1)
+    const t=(x-589.03635)*.85266+(z-359.85639)*.52246
+    const h=beachHeight(s,x,z)
+    const mix=z>=368.90&&z<430?Math.max(0,Math.min(1,(67-t)/5)):0
+    wall.push(x,0,z,x,h*(1-mix)+.045*mix,z)
+    if(i && (z<=bay.shore[0]![1]! || z>bay.shore[2]![1]!)) faces.push(i-2,i-1,i,i,i-1,i+1)
   }
   mesh('Cierre de recorte',wall,faces,'color=vec3(.42,.43,.42);')
   land.isVisible=false
-  addPaving(data.paving,s,mesh,coastFinish(scene,s))
+  const finish=coastFinish(scene,s)
+  beachDetails(scene,s,finish)
+  addPaving(data.paving,s,mesh,finish)
+  waterfront(scene,s,finish)
   const variant=typeof location!=='undefined' && new URLSearchParams(location.search).get('referencia')==='214048'
   promenadeRail(scene,s,data.paving.baranda as [number,number][],variant)
   return land

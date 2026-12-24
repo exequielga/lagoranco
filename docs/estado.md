@@ -188,3 +188,39 @@ Sustituye la interpretación de P08D.2. La huella escalonada de Overture contrad
 Configurar por URL con ?calidad=medio&azimut=294&altura=31 (grados desde norte en sentido horario y sobre horizonte, tarde artística). Bajo sin reflejos de objetos, solo cielo. Medio refleja en 384 px y conserva la imagen con cámara fija, por lo que puede congelar reflejos animados. Alto actualiza 768 px cada cuadro. Valores de calidad bajo, medio y alto probados en Edge.
 
 Edge sin interfaz, SwiftShader por CPU, dist a 960 × 540, mismas vistas fijas y orden, interfaz oculta, 2,5 s de estabilización por vista y una ventana de al menos 5 s de requestAnimationFrame. FPS antes → medio en tablero 5,06 → 4,30, paseo 2,69 → 2,52, borde 3,62 → 3,00. Medición breve, sin prueba en GPU física. Typecheck, 27 pruebas actuales y build correctos. Vite avisa de chunks grandes. npm test también detecta 26 pruebas duplicadas de la copia G01, verificadas aparte mediante exclusión de .g01-check/**.
+
+## P07.2 · Acceso y asientos del muelle principal
+
+[Acceso](p072-sauce.png) y [losas](p072-losas.png) en Edge. Referencias privadas 110312 y 110037 usadas solo para observación. Se conservan el rojo y las posiciones del sauce y banca-1. La banca sobre la plataforma sustituye únicamente esa instancia P08C. Entablado con abertura, baranda, soportes metálicos, piedra procedural y 22 losas elevadas con apoyos, evitando luminarias. Cantidad, dimensiones y extensión aproximadas por fotos y separación de postes. Generador scripts/p07.py con inventarios P08B y P08C. Colisiones de piso, perímetro, abertura, banca y asientos. Recorrido de ida y retorno con ambas cámaras. Typecheck, 27 pruebas actuales y build satisfactorios. Persiste aviso de tamaño de Vite.
+
+## P08G · Balneario principal pendiente de aprobación
+
+[Desde la playa](p08g-Oeste.png) · [Desde el muelle](p08g-Este.png) · [Cenital oblicua](p08g-Alta.png). Edge sobre dist. OSM 335614617, 4 823,69 m² de playa en el recorte visual y 4 224,85 m² jugables. scripts/p08g.py subdivide P05 sin mover la orilla. Grava gris procedural con humedad por distancia. Pendiente visual interpolada desde el DSM hacia la cota provisional de agua, sin batimetría. En el extremo oriental exterior al sector se recupera el DSM y permanece un corte visible.
+
+Referencias privadas 110359 y 110819, sin redistribución. Curva rojiza, césped, asiento de tablones, rocas, tres peldaños y transición al enrocado aproximados por fotos, sin levantamiento métrico. Typecheck, 29 pruebas actuales y build satisfactorios. Trayecto comedor, escalones, grava y acceso al muelle verificado en ambas perspectivas. Aviso de tamaño de Vite.
+
+## P08D.1C2 · Distribución del patio
+
+[Cenital](p08d1c2-cenital.png) y [comedor](p08d1c2-interior.png). Ajuste visual revisado de 2,65 m hacia afuera por local central respecto a los extremos (2 m adicionales). Base original de 17,6 × 10,2 m ampliada por arcos elípticos hasta 23,2 m de ancho máximo, sin cruce con huellas vecinas. Se desplazaron aleros, apoyos y colisionadores con cada local central. Extremos, comedor y cubierta conservados. Dimensiones de diseño estimadas. Capturas en Edge, recorrido en ambas perspectivas, 29 pruebas, typecheck y build satisfactorios.
+
+## P08E.1 · Muelle pequeño y ensenada
+
+[Hacia el principal](p08e1-entreMuelles.png) · [Entrante](p08e1-entrante.png) · [Aérea](p08e1-ensenada.png). Referencias privadas 110646 y 110548. Eje OSM 184516326 de 21,70 m, anclaje y entrada de 3 m conservados. Tablero exterior estimado de 16,2 × 4,24 m desde la junta (antes 7,13 × 3 m). Extremo visual prolongado respecto de OSM. Nueve filas de apoyos con cruces. Entrante estimado de 5,5 × 5,35 m, muro longitudinal de 60 m con coronación entre 1,85 y 3,10 m sobre el agua provisional. Contorno visual y contactos locales diferenciados de la orilla OSM de diagnóstico, sin editar fuentes. Cala y piedras aproximadas, sin batimetría.
+
+scripts/p08e.py requiere los derivados P05 y playa.json de P08G. Mural vectorial propio según motivos visibles, con hormigón en zonas desconocidas. Sin cambios al muelle principal ni al patio. Edge sobre dist, typecheck y build correctos con aviso de tamaño. Una prueba P05 excedió 5 s durante las capturas. Al repetir sin Edge pasaron las 29, incluido recorrido en ambas perspectivas al extremo, retorno y paseo elevado.
+
+## P08H · Viña del Mar
+
+[Cenital anterior](p08h-cenitalAntes.png) · [Cenital corregida](p08h-cenitalDespues.png) · [Cruce](p08h-calle.png) · [Estacionamientos](p08h-parqueVial.png).
+
+Referencia privada Google Maps 173037 del 24/12/2026, sin licencia de redistribución acreditada. No se incluye la imagen. scripts/p08h.py genera runtime/vialidad.json en metros locales sobre el DSM. Ajuste de semejanza con cinco controles de muelles y patio, 6,13 px/m y error RMS de ajuste 2,10 m. Ambas cenitales comparten centro XZ (646,946, 371,768), ancho 199,65 m y giro 0,059 rad. La rotulación Viña del Mar difiere de Acceso Muelle en P03 (125224314 y 1175111764).
+
+Estimaciones visuales de calzada de 7 m, plazas de 2,55 × 5 m, soleras, cruce, aceras y césped. Cuatro palmeras, ocho copas y cinco luces aproximadas por imagen y sombras. Se mantiene el suelo transitable P05. Se ajustó el verde interior junto a la playa sin desplazar la orilla. El muelle principal y el patio sirven de controles. El extremo P08E.1 excede en unos 9 m el cartográfico y el muro se ve desplazado hacia el lago. Pendiente confirmar junta y línea de coronación para corregir ambos sin romper el acceso. Se conservan los modelos y las fuentes.
+
+Edge local, typecheck, 29 pruebas y build satisfactorios. Se excluyó la copia .g01-check. Vite advierte de fragmentos superiores a 500 kB.
+
+## P08A.2 · Paseo de borde
+
+[Vista hacia los muelles](p08a2-paseoFoto.png) en Edge, ?vista=paseoFoto. Foto privada 110958 del 24/12/2026 usada solo como referencia. Encuadre aproximado sin calibración. Pavimento hasta la defensa, curva y conexión sobre el eje hacia el patio, tres cruces con nueve remates táctiles y seis bancas con apoyos de piedra. Posiciones y anchos estimados con 110958 y 214027. Materiales propios. Se conserva el verde interior y la posición relativa de los dos muelles, la plataforma y el sauce. El pequeño se proyecta menos a la izquierda que en la foto. Persiste la incertidumbre de P08H. Sin DEM lejano ni evidencia para identificar otros objetos del fondo.
+
+Regeneración local P05, P08C, P08G, P08E y P08H. Verificado apoyo de las bancas, typecheck, 29 pruebas del proyecto en Vitest (excluida copia .g01-check), recorrido en ambas perspectivas y build.

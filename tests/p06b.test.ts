@@ -16,7 +16,7 @@ test('transición gradual, fase por distancia y detención contra límite',()=>{
   expect(gait.motion).toBeGreaterThan(0)
   expect(gait.motion).toBeLessThan(1)
   for(let i=1;i<60;i++) gait.update(1/60,settings.walk/60)
-  expect(gait.phase).toBeCloseTo(settings.walk/1.8)
+  expect(gait.phase).toBeCloseTo(settings.walk/1.8%1)
   expect(gait.sprint).toBe(0)
   for(let i=0;i<60;i++) gait.update(1/60,settings.run/60)
   expect(gait.sprint).toBeCloseTo(1)

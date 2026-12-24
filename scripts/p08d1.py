@@ -134,7 +134,10 @@ az=math.radians(192.8)
 def world(x,z):
     return anchor+[x*math.cos(az)+z*math.sin(az),-x*math.sin(az)+z*math.cos(az)]
 assert abs(outline.area-115.74)<.01
-platform=Polygon([world(x,z) for x,z in [(-8.8,-5.1),(8.8,-5.1),(8.8,5.1),(-8.8,5.1)]])
+# Arcos de elipse tangentes al eje lateral y unidos a las esquinas originales.
+radius=11.6
+profile=[(radius*math.sqrt(1-(1-(8.8/radius)**2)*(z/5.1)**2),z) for z in np.linspace(-5.1,5.1,49)]
+platform=Polygon([world(x,z) for x,z in profile]+[world(-x,z) for x,z in reversed(profile)])
 for i in read('muelle-costanera/huellas.json'):
     if i['id']!=record['id']:assert platform.disjoint(shape(i['geom']))
 blocks=[]
@@ -159,8 +162,14 @@ for j in range(24):
         roof(m,x-.272,x+.272,z-.21,z+.21,0,0)
 for side in [-1,1]:
     for front in [True,False]:
-        length=8.8 if front else 5.1
-        edge=5.1 if front else 8.8
+        if not front:
+            for (x,z),(a,b) in zip(profile,profile[1:]):
+                corners=[(side*8.8,z,0),(side*x,z,0),(side*a,b,0),(side*8.8,b,0)]
+                face('Hormigon',list(dict.fromkeys(corners)),[0,0,1])
+                face('Piedra',[(side*x,z,-.71),(side*a,b,-.71),(side*a,b,0),(side*x,z,0)],[side,0,0])
+            continue
+        length=8.8
+        edge=5.1
         def stone(a,h):
             return [a,edge*side,h] if front else [edge*side,a,h]
         prev=(-length,-length)
@@ -220,8 +229,9 @@ for x in [-3.42,3.42]:
 finish('Cercha')
 # Seis módulos laterales. Vanos sin acceso a recintos privados.
 for sign in [-1,1]:
-    x=5.59*sign
     for row in [-1,0,1]:
+        offset=2.65 if row==0 else 0.
+        x=sign*(5.59+offset)
         z=3.5*row
         end=row or -1
         block(x,z,3.03,2.74,3.22)
@@ -239,12 +249,12 @@ for sign in [-1,1]:
         # Ventanillas, mostrador y cortina enrollable parcialmente recogida.
         for side in [-1,1]:
             for u in [4.10,7.08]:
-                box('Marco',sign*u,z+side*.87,1.58,.093,.083,1.21)
+                box('Marco',sign*(u+offset),z+side*.87,1.58,.093,.083,1.21)
         for k in range(4):
             for u in [4.13,7.05]:
-                box('Zinc',sign*u,z,2.105-.048*k,.05,1.66,.044)
+                box('Zinc',sign*(u+offset),z,2.105-.048*k,.05,1.66,.044)
         for u in [4.018,7.15]:
-            box('Marco',sign*u,z,1.012,.29,1.84,.079)
+            box('Marco',sign*(u+offset),z,1.012,.29,1.84,.079)
         # Lateral con puerta enrejada.
         v=z+end*1.37
         box('Marco',x,v,1.08,.95,.068,2.16)
@@ -260,14 +270,14 @@ for sign in [-1,1]:
         for u in [x-1.45,x+1.45]:
             box('Marco',u,z,3.028,.07,2.65,.212)
         # Aleros propios al frente y costado exterior.
-        roof('Teja',sign*7,sign*8.65,z-1.38,z+1.38,2.82,2.35)
+        roof('Teja',sign*(7+offset),sign*(8.65+offset),z-1.38,z+1.38,2.82,2.35)
         for v in [z-1.18,z+1.18]:
-            post(sign*8.51,v,2.36,.12)
-            beam('Marco',(sign*7,v,2.76),(sign*8.65,v,2.29),.125)
+            post(sign*(8.51+offset),v,2.36,.12)
+            beam('Marco',(sign*(7+offset),v,2.76),(sign*(8.65+offset),v,2.29),.125)
         for j in range(17):
             v=z+(j-8)*.16
-            beam('Teja',(sign*7,v,2.828),(sign*8.65,v,2.358),.019)
-        beam('Marco',(sign*8.51,z-1.37,2.285),(sign*8.51,z+1.37,2.285),.12)
+            beam('Teja',(sign*(7+offset),v,2.828),(sign*(8.65+offset),v,2.358),.019)
+        beam('Marco',(sign*(8.51+offset),z-1.37,2.285),(sign*(8.51+offset),z+1.37,2.285),.12)
         finish('Local'+str(sign)+'_'+str(row))
 # Mesones en torno al soporte y bancos sobre pies de acero.
 for z in [-3.13,3.13]:
@@ -293,7 +303,7 @@ meta=json.dumps(doc,separators=(',',':'),allow_nan=False).encode()
 meta+=b' '*(-len(meta)%4)
 glb=struct.pack('<4sIIII',b'glTF',2,28+len(meta)+len(binary),len(meta),0x4e4f534a)+meta+struct.pack('<I4s',len(binary),b'BIN\0')+binary
 (root/'patio.glb').write_bytes(glb)
-spec=dict(id=record['id'],anchor=anchor.tolist(),yaw=az,level=5.4,slope=[-.068,.064],platform=[17.6,10.2],blocks=blocks,
+spec=dict(id=record['id'],anchor=anchor.tolist(),yaw=az,level=5.4,slope=[-.068,.064],platform=[17.6,10.2],profile=profile,blocks=blocks,
           source='P03, A confirmada y capturas 224229-224345, 214112. Dimensiones de obra estimadas.')
 (root/'patio.json').write_text(json.dumps(spec,indent=1),encoding='utf8')
 print(len(glb),len(blocks),len(doc['meshes']))

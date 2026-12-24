@@ -1,3 +1,4 @@
+import { settings } from '../src/player/config'
 import { expect, test } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -38,7 +39,7 @@ test.each([false,true])('recorrido por los dos tramos, mirador y retorno, tercer
     trunks(scene,surface(data))
     const contacts=furnitureContacts(scene,surface(data))
     const after=groundIndex(scene,manifest.jugable.xz)
-    expect(contacts).toHaveLength(8)
+    expect(contacts).toHaveLength(11)
     for(const {item,x,y,z,angle} of contacts){
       expect(before(x,z)).toBeCloseTo(y,3)
       expect(after(x,z)).toBeUndefined()
@@ -61,11 +62,11 @@ test.each([false,true])('recorrido por los dos tramos, mirador y retorno, tercer
     const p=walker.position
     function walk(x:number,z:number){
       const length=Math.hypot(x-p.x,z-p.z)
-      const frames=Math.ceil(length*15/3.5)
+      const frames=Math.ceil(length*15/settings.run)
       walker.yaw=Math.atan2(x-p.x,z-p.z)
       for(let i=0;i<frames;i++){
         const prev=p.y
-        const dt=length/frames/3.5
+        const dt=length/frames/settings.run
         walker.advance(dt,1,0,true)
         rig.update(walker,third,dt,i===0)
         expect(Math.abs(p.y-prev)).toBeLessThan(.11)
@@ -81,6 +82,17 @@ test.each([false,true])('recorrido por los dos tramos, mirador y retorno, tercer
     walk(599.8616,358.8576)
     walk(650.1657,394.9084)
     walk(...axis[2]!)
+    // Acceder por la junta y recorrer el lateral del sauce sin cruzar la banca.
+    const deck=(s:number,u:number):[number,number]=>[654.7437-.940272*s+.340425*u,412.2767+.340425*s+.940272*u]
+    walk(...deck(2,0))
+    walk(...deck(2,5.4))
+    walk(...deck(5.4,5.4))
+    walk(...deck(5.4,8.3))
+    walk(...deck(5.4,0))
+    expect(floor(...deck(7,5.82))).toBeUndefined()
+    expect(floor(...deck(3.9,7.8))).toBeUndefined()
+    expect(floor(...deck(12,3.30))).toBeUndefined()
+
     walk(...axis[1]!)
     walk(...axis[0]!)
     expect(p.y).toBeCloseTo(4.72)

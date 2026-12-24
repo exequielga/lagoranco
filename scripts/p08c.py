@@ -45,8 +45,8 @@ def material(name,color,rough=.98,metal=0,tex=2):
     doc['materials'].append(dict(name=name,pbrMetallicRoughness=pbr,doubleSided=True,
         normalTexture=dict(index=3*tex+1,scale=[.85,.67,.72,.45][tex])))
 
-material("Hormigon",[.69,.68,.61],tex=0)
-material("Liston",[.85,.4,.25],tex=1)
+material("Apoyo",[.78,.77,.73],tex=3)
+material("Liston",[.83,.25,.18],tex=1)
 material("Piedra",[.61,.36,.37],tex=0)
 material("Metal",[.53,.52,.44],.71,.56)
 material("Pintura",[.94,.94,.81],.57,.19)
@@ -80,7 +80,7 @@ def beam(mat,a,b,width,depth=None):
     v*=(depth or width)/2
     corners=[u+v,-u+v,-u-v,u-v]
     # Bisel interior de 5 mm en el hormigón. Mantener extremos y sección exterior.
-    if mat in ('Hormigon','Liston','Piedra'):
+    if mat in ('Apoyo','Liston','Piedra'):
         corners=[]
         for i,j in ((1,1),(-1,1),(-1,-1),(1,-1)):
             pair=[i*(u-unit(u)*.005)+j*v,i*u+j*(v-unit(v)*.005)]
@@ -121,10 +121,10 @@ def finish(model):
 
 # 214048. Costillas de hormigón y tablas transversales al asiento.
 for x in [-.91,0,.91]:
-    beam('Hormigon',(x,-.19,-.16),(x,-.19,.39),.134,.21)
-    beam('Hormigon',(x,-.19,.36),(x,-.305,.87),.134,.126)
-    beam('Hormigon',(x,-.19,.333),(x,.276,.333),.134,.135)
-    beam('Hormigon',(x,-.19,-.10),(x,.195,.32),.13,.155)
+    beam('Apoyo',(x,-.19,-.16),(x,-.19,.39),.134,.21)
+    beam('Apoyo',(x,-.19,.36),(x,-.305,.87),.134,.126)
+    beam('Apoyo',(x,-.19,.333),(x,.276,.333),.134,.135)
+    beam('Apoyo',(x,-.19,-.10),(x,.195,.32),.13,.155)
 for j in range(22):
     x=(j-10.5)*.092
     beam('Liston',(x,-.10,.426),(x,.309,.426),.084,.052)
@@ -201,6 +201,11 @@ edge=water[3]
 t=unit(edge-water[2]);lake=np.array([-t[1],t[0]])
 for k,offset,inland in [('banca',10,3.6),('banca',19,3.7),('banca',28,3.5),('farol',14,6.1),('farol',26,6.3)]:
     place(k,edge-t*offset-lake*inland,lake,['214027','214048','214010','184516326'])
+# Bancas observables hacia el patio en 110958 y 214027.
+pier2=read('muelle2.json')
+n=np.array([math.sin(pier2['yaw']),math.cos(pier2['yaw'])])
+for r2,d2 in [(30,-5.63),(44,-4.62),(56,-3.76)]:
+    place('banca',np.array(pier2['anchor'])+r2*np.array([n[1],-n[0]])+d2*n,n,['110958','214027'])
 parts=read('p05.json')['meshes']
 def region(k):
     p=parts[k];idx=p['indices']
@@ -215,8 +220,11 @@ for item in items:
     front=np.array([math.sin(yaw),math.cos(yaw)])
     side=np.array([front[1],-front[0]])
     base=Polygon([item['xz']+side*i*w/2+front*j*h/2 for i,j in [(1,1),(-1,1),(-1,-1),(1,-1)]])
-    if item['id'] in ('banca-2','banca-3','banca-4'):
+    if item['modelo']=='banca' and item['id']!='banca-1':
         assert region('sendero').buffer(.001).covers(base),item
+    elif item['id']=='banca-1':
+        assert deck.buffer(.001).covers(base),item
+        continue
     elif item['modelo']=='farol':
         assert region('parque').buffer(.001).covers(base),item
     else:

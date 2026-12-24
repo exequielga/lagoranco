@@ -4,7 +4,7 @@ import { createWorld } from '../src/world'
 import { landscape } from '../src/landscape'
 import { surface } from '../src/surface'
 import { parseSector } from '../src/data'
-import { Walker, groundIndex } from '../src/player/controller'
+import { Walker, groundIndex, Momentum } from '../src/player/controller'
 import { settings } from '../src/player/config'
 import dem from '../runtime/muelle-costanera/elevacion.json'
 import water from '../runtime/muelle-costanera/agua.json'
@@ -19,7 +19,7 @@ test('velocidad horizontal constante en diagonal y a distintas frecuencias',()=>
       const walker=new Walker(()=>0)
       const start=walker.position.clone()
       for(let i=0;i<hz;i++)walker.advance(1/hz,1,1,run)
-      expect(walker.position.subtract(start).length()).toBeCloseTo(run?3.5:1.6,7)
+      expect(walker.position.subtract(start).length()).toBeCloseTo(run?7:3.5,7)
     }
   }
 })
@@ -82,4 +82,23 @@ test('recorrido continuo sobre P05, ambos muelles, lago y límite',()=>{
     expect(p.z).toBeGreaterThanOrEqual(manifest.jugable.xz[1]!+settings.radius)
     expect(p.z).toBeLessThan(226)
   }finally{engine.dispose()}
+})
+
+test.each([30,60,144])('inercia, giro y frenado a %i Hz',hz=>{
+  const p=new Walker(()=>0),input=new Momentum()
+  p.yaw=0
+  const start=p.position.clone()
+  const tick=(f:number,r:number,run=false)=>input.step(p,1/hz,f,r,run)
+  tick(1,0)
+  expect(p.position.z-start.z).toBeLessThan(settings.walk/hz)
+  for(let i=1;i<hz;i++)tick(1,0)
+  expect(p.position.z-start.z).toBeCloseTo(settings.walk*(1-1/settings.acceleration),4)
+  for(let i=0;i<hz;i++)tick(0,1,true)
+  expect(p.position.x-start.x).toBeCloseTo(settings.run*(1-1/settings.acceleration),4)
+  const coast=p.position.x
+  for(let i=0;i<hz;i++)tick(0,0)
+  expect(p.position.x-coast).toBeCloseTo(settings.run/settings.braking,2)
+  const end=p.position.clone()
+  tick(0,0)
+  expect(p.position.equals(end)).toBe(true)
 })

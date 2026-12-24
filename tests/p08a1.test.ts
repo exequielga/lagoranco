@@ -43,7 +43,14 @@ test.each([false,true])('paseo de borde, baranda y acceso al segundo muelle en t
     const [u,v]=paving.baranda[0] as [number,number]
     const [x,z]=paving.baranda[1] as [number,number]
     expect(floor((u+x)/2,(v+z)/2)).toBeUndefined()
-    for(const point of [...paving.paseo.slice(1),[586,364.8],paving.paseo.at(-1)!]){
+    const here=(r:number,d:number)=>[
+      spec.anchor[0]!+r*Math.cos(spec.yaw)+d*Math.sin(spec.yaw),
+      spec.anchor[1]!-r*Math.sin(spec.yaw)+d*Math.cos(spec.yaw)]
+    expect(floor(...here(5,2) as [number,number])).toBeUndefined()
+    expect(floor(...here(7,3) as [number,number])).toBeUndefined()
+    const route=[...paving.paseo.slice(1),[586,364.8],here(0,15.4),here(1.4,15.4),
+      here(0,3),here(0,-1),here(9,-1),here(9,4.4),here(64,4.4)]
+    for(const point of route){
       const [tx,tz]=point as [number,number]
       const dist=Math.hypot(tx-p.x,tz-p.z)
       const n=Math.ceil(30*dist/settings.run)

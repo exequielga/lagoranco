@@ -27,22 +27,30 @@ def promenade(coast,paths,inventory,width):
     a,b,c=np.array(lead.coords[-1]),np.array(crossing.coords[0]),np.array(tail.coords[0])
     arc=[(1-t)**2*a+2*t*(1-t)*b+t*t*c for t in np.linspace(0,1,17)]
     guide=LineString([*lead.coords[:-1],*arc,*tail.coords[1:]])
-    stripes=[guide.buffer(.14,cap_style='flat')]
+    # 110958: la banda se interna entre el borde y las bancas.
+    run=LineString(edge.coords[:2])
+    along=np.diff(np.array(run.coords),axis=0)[0]/run.length
+    inward=np.array([along[1],-along[0]])
+    def at(d,w):
+        return np.array(run.coords[-1])-along*d+inward*w
+    curve=LineString([at(d,w) for d,w in [(43,1.5),(34,2.15),(20,2.15),(13,2.27),(9,2.24),(5,1.87),(2,1.5)]])
+    stripes=[sh.union_all([substring(guide,0,run.length-43),curve,
+                          substring(guide,run.length-2,guide.length)]).buffer(.19)]
     warnings=[]
     for item in benches:
         if item['id'] not in ('banca-2','banca-3','banca-4'):continue
         pos=Point(item['xz'])
         # Radio en función de la envolvente del banco ya modelado.
         pockets.append(pos.buffer(item['dimensiones_m'][0]*.79,quad_segs=20))
-        foot=middle.interpolate(middle.project(pos))
-        normal=np.array(pos.coords[0])-np.array(foot.coords[0])
-        normal/=np.linalg.norm(normal)
-        # Remates claros transversales junto al agua visibles en 214027 y 214048.
-        tip=np.array(foot.coords[0])-.94*normal
-        transverse=np.array([-normal[1],normal[0]])*.38
-        warnings.append(LineString([tip-transverse,tip+transverse]).buffer(.135,cap_style='flat'))
-        stripes.append(LineString([np.array(foot.coords[0])-.94*normal,
-                                     np.array(pos.coords[0])-.54*normal]).buffer(.134,cap_style='flat'))
+        d=run.length-run.project(pos)
+        # Piezas de alerta en ambos extremos y en la interseccion.
+        for w in [.72,2.88]:
+            warnings.append(LineString([at(d-.29,w),at(d+.29,w)]).buffer(.22,cap_style='flat'))
+        w=curve.interpolate(curve.project(pos))
+        warnings.append(LineString([np.array(w.coords[0])-.19*inward,
+                                    np.array(w.coords[0])+.19*inward]).buffer(.095,cap_style='flat'))
+        stripes.append(LineString([at(d,.72),at(d,2.88)]).buffer(.071,cap_style='flat'))
+    pockets.append(Polygon([at(43,0),at(43,3),at(30,4.35),at(10,4.35),at(1,3),at(1,0)]))
     beachside=edge.buffer(width,single_sided=False,cap_style='flat')
     # Recortar el extremo junto al muelle secundario para conservar su pasarela.
     approach=line.buffer(width/2,quad_segs=20)
@@ -54,4 +62,17 @@ def promenade(coast,paths,inventory,width):
     stripes.append(inland.buffer(.14,cap_style='flat'))
     strip=Polygon([*middle.coords,*list(join.coords)[1:],*list(inland.coords)[1:]])
     assert strip.is_valid
+    # Cerrar hasta la junta terrestre del paseo elevado P08E.1.
+    axis=np.array(pier.coords[0])-np.array(pier.coords[-1])
+    if axis[1]<0:axis=-axis
+    axis/=np.linalg.norm(axis)
+    origin=np.array(pier.intersection(coast).coords[0])
+    def side(r,d):
+        return origin+r*np.array([axis[1],-axis[0]])+d*axis
+    apron=Polygon([side(r,d) for r,d in [(1.5,-.68),(7,-.68),(7,1.25),(67,1.25),(67,-2.3),(10,-6.6),(1.5,-5)]])
+    outer=outer.union(apron)
+    # La guia dobla hacia la conexion existente del patio.
+    bend=[side(55+12*t,-.35-1.65*t*t) for t in np.linspace(0,1,17)]
+    ribbon=LineString([side(0,-2.3),side(6,-2.3),side(12,-.35),*bend])
+    stripes.append(ribbon.buffer(.18,cap_style='flat'))
     return outer,strip,sh.union_all(stripes),sh.union_all(warnings),rail,guide

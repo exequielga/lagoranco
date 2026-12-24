@@ -29,6 +29,11 @@ export function start(canvas: HTMLCanvasElement) {
   function fail(error: unknown) {
     if (request.signal.aborted) return
     dispose()
+    document.body.dataset.screen='home'
+    const retry=document.querySelector<HTMLButtonElement>('#resume')!
+    retry.disabled=false
+    retry.onclick=()=>location.reload()
+    retry.textContent='Error de carga · Reintentar'
     status(error instanceof Error ? error.message : 'Error de inicialización')
   }
 
@@ -58,7 +63,7 @@ export function start(canvas: HTMLCanvasElement) {
     const inspect=controls(world.camera,canvas,sector,model)
     const walk=pedestrian(world.scene,canvas,sector.manifest.jugable.xz,request.signal)
     diagnostics(world.scene,sector,model,mode=>{
-      walk(mode==='explorar')
+      walk(mode)
       if(mode!=='explorar') inspect(mode)
     },request.signal)
     resize = new ResizeObserver(() => renderer.resize())
