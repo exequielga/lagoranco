@@ -1,3 +1,4 @@
+import {environment} from './environment'
 import {promenadeRail} from './promenade'
 import {coastFinish} from './coast'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -57,12 +58,8 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
     float sun=max(0.,dot(normalize(n),normalize(vec3(-.65,.78,.4))));
     color=mix(vec3(.78,.73,.54),vec3(.48,.63,.39),smoothstep(0.,10.,p.y));
     color=mix(color,vec3(.23,.43,.31),smoothstep(10.,49.,p.y))*(.62+.55*sun);`)
-  mesh('Lago OSM',[w,0,n,w,0,b,e,0,n,e,0,b],[0,1,2,2,1,3],`
-    if(d<=0.) discard;
-    float dist=1000.;
-    ${distances}
-    color=mix(vec3(.22,.68,.71),vec3(.065,.36,.53),smoothstep(0.,155.,dist));
-    color=mix(color,vec3(.73,.86,.9),.45*smoothstep(150.,320.,dist));`)
+  const lake=mesh('Lago OSM',[w,0,n,w,0,b,e,0,n,e,0,b],[0,1,2,2,1,3])
+  environment(scene,lake,shore,distances,w,n,typeof location==='undefined'?'':location.search)
   // Cierre visual entre la superficie plana y las caras del DSM en el corte OSM.
   const wall:number[]=[], faces:number[]=[]
   for (const [x,z] of s.split(s.coast)) {

@@ -180,3 +180,11 @@ TypeScript, 26 pruebas y build satisfactorios. Persiste aviso de tamaño de Vite
 Sustituye la interpretación de P08D.2. La huella escalonada de Overture contradice la curvatura visible en 073827 y 073929 y la planta circular confirmada por el usuario. Fuente intacta. Centro local X 486,654 y Z 255,157 m y eje de acceso conservados. Radio estimado de 10,20 m por equivalencia de área (326,93 m² antes de segmentar). Reparto provisional de 19 puestos históricos en arcos de 9 y 10. Profundidad, membrana de dos picos y anclajes estimados. Se reutilizan materiales, portones y letrero.
 
 [GLB](../runtime/feria.glb) · [Cenital](p08d2c-Aerea.png) · [Exterior](p08d2c-Frente.png) · [Interior](p08d2c-Patio.png). Revisión en Edge sobre dist. 54 contactos. Typecheck, 26 pruebas y build correctos, incluido recorrido en ambas cámaras. Aviso de tamaño de Vite.
+
+## P09A · Realismo ambiental · pendiente de aprobación
+
+[Comparación de tres vistas](p09a.html). Shaders propios en src/environment.ts, sin recursos externos. Lago OSM y cota provisional 62,5 m intactos. Ondas por normales, Fresnel, brillo y transición por distancia horizontal a costa, sin profundidad medida ni fondo inventado. Cielo procedural, bruma y sol común a luces PBR y sombras. El horizonte es atmosférico.
+
+Configurar por URL con ?calidad=medio&azimut=294&altura=31 (grados desde norte en sentido horario y sobre horizonte, tarde artística). Bajo sin reflejos de objetos, solo cielo. Medio refleja en 384 px y conserva la imagen con cámara fija, por lo que puede congelar reflejos animados. Alto actualiza 768 px cada cuadro. Valores de calidad bajo, medio y alto probados en Edge.
+
+Edge sin interfaz, SwiftShader por CPU, dist a 960 × 540, mismas vistas fijas y orden, interfaz oculta, 2,5 s de estabilización por vista y una ventana de al menos 5 s de requestAnimationFrame. FPS antes → medio en tablero 5,06 → 4,30, paseo 2,69 → 2,52, borde 3,62 → 3,00. Medición breve, sin prueba en GPU física. Typecheck, 27 pruebas actuales y build correctos. Vite avisa de chunks grandes. npm test también detecta 26 pruebas duplicadas de la copia G01, verificadas aparte mediante exclusión de .g01-check/**.
