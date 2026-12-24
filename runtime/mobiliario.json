@@ -1,0 +1,326 @@
+{
+  "crs": "EPSG:32718 local XZ, Y DSM P04",
+  "recurso": "mobiliario.glb",
+  "convencion": "Rumbo desde norte horario. Ancho, fondo y altura visuales estimados. Sin levantamiento.",
+  "instancias": [
+    {
+      "id": "banca-1",
+      "modelo": "banca",
+      "xz": [
+        650.1431,
+        420.1321
+      ],
+      "rumbo_deg": 289.903,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "201457",
+        "214048",
+        "184516327"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "macetero-1",
+      "modelo": "macetero",
+      "xz": [
+        655.3895,
+        406.8635
+      ],
+      "rumbo_deg": 289.903,
+      "dimensiones_m": [
+        0.626,
+        0.626,
+        1.27
+      ],
+      "fuentes": [
+        "201435",
+        "201342",
+        "1175111768"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "macetero-2",
+      "modelo": "macetero",
+      "xz": [
+        650.7822,
+        408.5316
+      ],
+      "rumbo_deg": 289.903,
+      "dimensiones_m": [
+        0.626,
+        0.626,
+        1.27
+      ],
+      "fuentes": [
+        "201435",
+        "201342",
+        "1175111768"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "banca-2",
+      "modelo": "banca",
+      "xz": [
+        577.4893,
+        346.3476
+      ],
+      "rumbo_deg": 328.219,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "214027",
+        "214048",
+        "214010",
+        "184516326"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "banca-3",
+      "modelo": "banca",
+      "xz": [
+        569.8913,
+        341.5225
+      ],
+      "rumbo_deg": 328.219,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "214027",
+        "214048",
+        "214010",
+        "184516326"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "banca-4",
+      "modelo": "banca",
+      "xz": [
+        562.1354,
+        336.9525
+      ],
+      "rumbo_deg": 328.219,
+      "dimensiones_m": [
+        2.02,
+        0.68,
+        0.92
+      ],
+      "fuentes": [
+        "214027",
+        "214048",
+        "214010",
+        "184516326"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "farol-1",
+      "modelo": "farol",
+      "xz": [
+        575.4057,
+        342.1157
+      ],
+      "rumbo_deg": 328.219,
+      "dimensiones_m": [
+        0.592,
+        0.592,
+        3.58
+      ],
+      "fuentes": [
+        "214027",
+        "214048",
+        "214010",
+        "184516326"
+      ],
+      "confianza": "forma media, posicion baja"
+    },
+    {
+      "id": "farol-2",
+      "modelo": "farol",
+      "xz": [
+        565.3102,
+        335.6257
+      ],
+      "rumbo_deg": 328.219,
+      "dimensiones_m": [
+        0.592,
+        0.592,
+        3.58
+      ],
+      "fuentes": [
+        "214027",
+        "214048",
+        "214010",
+        "184516326"
+      ],
+      "confianza": "forma media, posicion baja"
+    }
+  ],
+  "existentes": [
+    {
+      "id": "P07-1",
+      "modelo": "muelle.glb/Blanco",
+      "xz": [
+        647.9821,
+        411.2258
+      ],
+      "rumbo_deg": 19.903,
+      "dimensiones_m": [
+        1.9,
+        1.16,
+        5.85
+      ],
+      "fuentes": [
+        "P07",
+        "201537",
+        "214112"
+      ],
+      "confianza": "aproximada"
+    },
+    {
+      "id": "P07-2",
+      "modelo": "muelle.glb/Blanco",
+      "xz": [
+        633.878,
+        416.3321
+      ],
+      "rumbo_deg": 19.903,
+      "dimensiones_m": [
+        1.9,
+        1.16,
+        5.85
+      ],
+      "fuentes": [
+        "P07",
+        "201537",
+        "214112"
+      ],
+      "confianza": "aproximada"
+    },
+    {
+      "id": "P07-3",
+      "modelo": "muelle.glb/Blanco",
+      "xz": [
+        622.1246,
+        420.5874
+      ],
+      "rumbo_deg": 19.903,
+      "dimensiones_m": [
+        1.9,
+        1.16,
+        5.85
+      ],
+      "fuentes": [
+        "P07",
+        "201537",
+        "214112"
+      ],
+      "confianza": "aproximada"
+    },
+    {
+      "id": "P07-4",
+      "modelo": "muelle.glb/Blanco",
+      "xz": [
+        610.3712,
+        424.8428
+      ],
+      "rumbo_deg": 19.903,
+      "dimensiones_m": [
+        1.9,
+        1.16,
+        5.85
+      ],
+      "fuentes": [
+        "P07",
+        "201537",
+        "214112"
+      ],
+      "confianza": "aproximada"
+    },
+    {
+      "id": "P07-5",
+      "modelo": "muelle.glb/Blanco",
+      "xz": [
+        598.7118,
+        429.064
+      ],
+      "rumbo_deg": 19.903,
+      "dimensiones_m": [
+        1.9,
+        1.16,
+        5.85
+      ],
+      "fuentes": [
+        "P07",
+        "201537",
+        "214112"
+      ],
+      "confianza": "aproximada"
+    },
+    {
+      "id": "P07-6",
+      "modelo": "muelle.glb/Blanco",
+      "xz": [
+        600.9518,
+        435.251
+      ],
+      "rumbo_deg": 199.903,
+      "dimensiones_m": [
+        1.9,
+        1.16,
+        5.85
+      ],
+      "fuentes": [
+        "P07",
+        "201537",
+        "214112"
+      ],
+      "confianza": "aproximada"
+    }
+  ],
+  "pendientes": [
+    {
+      "id": "4947810474",
+      "tipo": "\"emergency\"=>\"fire_hydrant\",\"fire_hydrant:type\"=>\"pillar\"",
+      "xz": [
+        770.0139,
+        277.6706
+      ],
+      "modelo": null,
+      "rumbo_deg": null,
+      "dimensiones_m": null,
+      "fuentes": [
+        "P03 OSM"
+      ],
+      "confianza": "cartografica, sin detalle visual"
+    },
+    {
+      "id": "11033306898",
+      "tipo": "give_way",
+      "xz": [
+        795.9195,
+        246.1547
+      ],
+      "modelo": null,
+      "rumbo_deg": null,
+      "dimensiones_m": null,
+      "fuentes": [
+        "P03 OSM"
+      ],
+      "confianza": "cartografica, sin detalle visual"
+    }
+  ]
+}

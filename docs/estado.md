@@ -1,0 +1,182 @@
+# Estado de LagoRanco3D
+
+## P00 completada · 23-12-2026
+
+Inicialización documental y diagnóstico local. Se consultó [entorno](entorno.md) y se confirmaron las versiones de Node, npm, Git, Python, sus cuatro bibliotecas, QGIS, GDAL/OGR y Blender. npm ls y pip check correctos. PROJ enumeró sus operaciones. Sin instalaciones ni cambios de configuración.
+
+ZIP localizado en la raíz y validado en memoria. Ver [evidencias](registro-evidencias.md) y [contrato](contrato-mundo.md). No se generaron recursos, aplicación ni despliegue.
+
+## Pendientes antes de representar el sector
+
+1. Confirmar con evidencia georreferenciada cuál de los tres trazados corresponde al muelle principal, sus accesos y el perímetro del sector. Faltan anchos, tablero, apoyos, barandas, cotas y nivel del lago con referencia vertical común.
+2. Contrastar las orillas OSM y DGA, obtener topografía de detalle y referencias actuales de la costanera. Faltan alturas y fachadas verificadas. Evitar sumar huellas OSM y Overture sin conciliación.
+3. Resolver la diferencia de un punto OSM entre GeoJSON y GeoPackage. Revisar derechos y atribuciones antes de distribuir derivados.
+
+## P01 · Delimitación propuesta para revisión
+
+[Mapa](aoi-v1.png) · [Coordenadas](aoi-v1.json) · [Inventario](../datos/p01/inventario.csv). Sector de 400 × 300 m y entorno de 520 × 420 m. Los límites incluyen agua y no definen transitabilidad. Se conserva el origen de P00. La proyección sobre la ribera OSM del extremo conectado del muelle fija el centro de un tramo de 200 m a cada lado. Sus 400 m caben íntegramente dentro del sector. No equivalen a longitud comprobada de paseo pavimentado.
+
+### Inventario para futura reconstrucción
+
+56 registros del sector, contando recortes parciales y fuentes alternativas. Otros 71 registros solo en el entorno.
+
+- 13 trazados viales, incluido el muelle probable, tres senderos peatonales, cinco tramos de Acceso Muelle, Magallanes, Curicó, Los Ángeles y una vía de tierra o servicio clasificada track. Superficie por verificar.
+- Dos líneas adicionales, muelle 184516326 y antiguo trazado ferroviario. No se presume que existan rieles. El muelle 184516328 queda en el entorno.
+- 23 huellas Overture. Las tres huellas OSM se superponen con otras tantas de Overture. No sumarlas. Sin alturas, usos completos ni fachadas fiables.
+- Cuatro áreas, Parque Costanera, playa y dos zonas residenciales. Dos versiones del lago, OSM como referencia provisional y DGA para contraste.
+- Nueve puntos, restaurante Punta Ranco, comida rápida Costanera, hidrante, cinco árboles y un ceda el paso. Confirmar vigencia.
+
+Faltan levantamiento de ribera, nivel del agua, sección del paseo, apoyos, cotas y detalles del muelle. No extrapolar mobiliario de fotos externas. Se conserva la delimitación para P02.
+
+## P02 · Base web ejecutable
+
+Babylon.js con cámara orbital, luz hemisférica, canvas adaptable y diagnóstico de orientación. Escena vacía. En src, main inicia engine, world administra la escena y el sector, assets y data cargan y validan sector.json, input conecta controles y ui muestra el estado. El motor cancela cargas y libera recursos al salir. Solo se incluyen metadatos derivados de P01. Centro local X=669,673 m y Z=375,043 m. Y=0 es una referencia de cámara, H0 sigue pendiente.
+
+Ejecutar npm run dev. Arrastrar para orbitar y usar la rueda para variar el radio. npm run typecheck y npm test correctos (4 pruebas). npm run build genera dist para Cloudflare Pages. npm run preview sirve esa carpeta. Sin despliegue ni nuevas dependencias.
+
+[Captura de producción local](p02.png). Edge sin ventana con WebGL 2 por software inició en desarrollo y producción, en formatos vertical y horizontal. Salida revisada, solo HTML, CSS y JS. Vite informa de un archivo principal de 1 026 kB minificado, unos 246 kB gzip. Sin errores de arranque observados. Falta probar hardware físico móvil.
+
+## P03 · Recursos métricos privados
+
+Desde la raíz ejecutar `.\.venv\Scripts\python.exe scripts/p03.py` con las versiones de requirements.txt. Requiere P01, el ZIP LR-01 para cotejar geometrías, recuperar identificadores institucionales y medir la orilla completa, y src/sector.json para controlar compatibilidad. Luego ejecutar `npm test`. Dos generaciones idénticas byte por byte, siete pruebas aprobadas, tipos y compilación correctos. Sin modificación del visor.
+
+[Manifiesto](../runtime/muelle-costanera/world-manifest.json) y seis JSON relativos, 48 335 bytes en total. No forman parte de dist. El manifiesto admite parseSector de P02. Las geometrías internas usan pares X,Z en metros, sin Y conocida. Cada elemento se almacena una vez para el entorno. sector indica intersección, no truncamiento. Para aislar la zona jugable recortar por jugable.xz. Identificar por capa e id.
+
+| Capa | Sector | Entorno incluido |
+|---|---:|---:|
+| Huellas Overture | 23 | 68 |
+| Vías y senderos OSM | 13 | 20 |
+| Otras líneas OSM | 2 | 4 |
+| Puntos | 9 | 20 |
+| Áreas | 4 | 7 |
+| Ejes MOP de contraste | 0 | 2 |
+| Polígonos de lago alternativos | 2 | 2 |
+
+Los dos muelles jugables ya están en vías y otras líneas. Cuatro huellas OSM se conservaron como alias, tres en el sector. Cada una coincide en más del 95 % con una sola huella Overture. Ningún par Overture supera el 0,04 % de solape respecto de la menor. Estos controles detectan duplicados cartográficos, sin certificar el número de inmuebles físicos.
+
+La malla conserva el recorte exterior de píxeles completos, incluidos márgenes fuera del entorno. 19 × 15 centros, 30 m, filas hacia el sur, 504 triángulos. El recorte interior de 15 × 11 coincide muestra por muestra. Sin NoData declarado ni muestras enmascaradas. positions almacena X,H,Z con H del DSM, sin interpolación adicional. Antes de usar como posiciones del mundo verificar datum, fijar H0 y restarlo. No inferir nivel lacustre ni cotas de edificios.
+
+## P04 · Terreno y lago en revisión
+
+Ejecutar `npm run dev` o `npm run build` y luego `npm run preview`. [Aérea](p04-aerea.png) y [Comparar](p04-comparar.png) admiten arrastre y rueda. En [Orilla · Libre](p04-libre.png) usar WASD, Q/E y arrastre. Cámara sin colisión. El panel permite alternar malla alámbrica, ambas orillas, límites, vías, huellas y ejes de muelles. Las líneas son diagnósticos proyectados sobre la pantalla, visibles incluso detrás del relieve.
+
+El manifiesto P03 sustituye a sector.json en el visor. Vite resuelve los nombres del manifiesto a recursos locales con hash. Los siete JSON de dist coinciden por SHA-256 con runtime. Se verificaron las tres vistas en desarrollo y compilación estática con WebGL por software en Edge. TypeScript y diez pruebas correctas. Compilación solo para revisión interna, sin publicación. Siguen pendientes los permisos de distribución.
+
+El DSM conserva 285 vértices y 504 caras, metros 1:1 y origen horizontal P00. De 107 centros dentro del lago OSM, 85 quedan a 30 m o más de la ribera. Todos indican 62,5 m. Su mediana define únicamente el cero visual temporal, Y = H del DSM − 62,5 m. El agua se dibuja en Y=0. H0 oficial sigue sin determinar. Las muestras interiores uniformes pueden reflejar aplanamiento del DSM. La resolución de 30 m, las celdas mixtas, la fecha y el datum sin conciliar impiden inferir incertidumbre vertical numérica o nivel actual.
+
+La máscara OSM conserva el área del polígono. Un cierre vertical gráfico une DSM y agua en el corte, sin representar un muro ni una ribera medida. El color del agua no indica profundidad. El horizonte es un fondo de cielo y el lago termina en el recorte. DGA permanece como alternativa naranja frente a OSM turquesa, con separación mediana de 121,437 m. No hay estructuras 3D.
+
+## P05 · Superficies provisionales
+
+[Costanera](p05-costanera.png) · [Acceso](p05-acceso.png) · [Superficies](p05-superficies.png). Se mantienen las vistas y diagnósticos de P04. La cámara libre tiene colisión sin gravedad. El modo malla muestra el DSM de P04 en lugar de los revestimientos.
+
+Regenerar con `.\.venv\Scripts\python.exe scripts/p05.py` después de P03. El script verifica los hashes de las capas utilizadas y genera runtime/p05.json (37 597 bytes). Sin modificar el manifiesto de origen. Dos ejecuciones idénticas. npm run build, TypeScript y 12 pruebas correctas. Vistas verificadas en Edge en desarrollo y desde dist. Revisión privada.
+
+Se recortaron las franjas sobre los triángulos originales, dando prioridad en cruces al hormigón, luego a senderos y madera. Los parques y playa conservan sus límites cartográficos salvo los recortes por esos recorridos. Tierra y agua se separan por OSM. Los ocho grupos de caras sirven también como colisionadores estáticos, sin colisión del DSM oculto. Las 1 111 sondas verticales de Babylon sobre diez ejes, incluidos extremos repetidos, encontraron contacto a intervalos de hasta 1 m. El extremo sur de 1175111766 comparte borde con el suelo. Prueba adicional de agua abierta sin suelo. No se ha ensayado locomoción de un personaje.
+
+Las franjas de 6 m para acceso y 3 m para senderos y plataformas son parámetros de revisión. Los dos ejes de muelle intersectan la ribera. En tierra siguen el DSM. Sobre agua se prolonga la altura del cruce de cada eje, respetando en la junta los vértices de tierra. Sin apoyos, dimensiones definitivas ni levantamiento vertical. Agua provisional de P04. Pendiente comprobar con mediciones los anchos, rasantes, distribución de madera y roca, y nivel del lago.
+
+## P06 · Exploración peatonal
+
+P05 verificada antes de integrar el controlador (12 pruebas). Ejecutar `npm run dev` o servir dist tras `npm run build`. En Explorar, pulsar Iniciar recorrido o hacer clic en la vista para capturar el ratón. WASD desplaza, Shift corre, R restablece posición y orientación. Escape o pérdida de foco detienen la entrada. Un nuevo clic reanuda. Liberar el cursor para elegir cualquiera de las seis vistas de diagnóstico.
+
+src/player/config.ts fija altura ocular de 1,70 m, marcha de 1,6 m/s y carrera de 3,5 m/s. Aparición en el nodo local X=556,3183 y Z=319,2026 de la vía 1175111770. controller.ts indexa las caras estáticas P05 en XZ e interpola la altura del triángulo. Ocho sondas alrededor del centro (radio 0,23 m) exigen apoyo dentro del límite jugable. La plataforma proporciona apoyo sobre el agua. Subpasos de hasta 1/90 s, ajuste al suelo de 0,10 m y gravedad de 9,81 m/s². Se limita el tiempo procesado a 0,25 s por fotograma para evitar saltos tras interrupciones. input.ts gestiona Pointer Lock y pausa.
+
+Evidencias de un recorrido con teclado y ratón automatizados sobre dist en Edge sin ventana, WebGL por software. [Costanera](p06-costanera.png), [acceso](p06-acceso.png) y [muelle principal](p06-muelle.png). Verificados captura y recaptura, giro, carrera, R, Escape, pausa, evento blur simulado y regreso a vista aérea. Typecheck, build y 15 pruebas correctas, incluidas velocidades a 15, 30, 60 y 144 Hz, ambos muelles y límites. Sigue el aviso de tamaño de Vite.
+
+El controlador se limita a superficies estáticas transitables. No simula obstáculos verticales futuros. Siguen vigentes las aproximaciones P04–P05 y la restricción de publicación.
+
+## P06B · Jugador y cámaras
+
+Las 15 pruebas de P06 pasaron antes de la integración. Explorar inicia en tercera persona cuando termina la carga local. C alterna la perspectiva sin cambiar posición ni dirección del controlador. Ratón para orbitar y rueda para ajustar entre 2,1 y 6 m. Distancia inicial de 3,35 m en src/player/config.ts. La cámara de src/player/camera.ts sigue un pivote suavizado, acorta el brazo ante colisionadores y lo recupera gradualmente. El plano de agua limita el descenso. Las vistas de diagnóstico y la primera persona ocultan personaje y sombra.
+
+[Casual Man de vinish.dev](https://vinish.dev/free-3d-models/people), [licencia y hash](../runtime/player/LICENCIA.md). GLB de 890 320 bytes con materiales PBR, 17 huesos y tres clips, conservado sin editar. src/player/model.ts adapta talón y punta al suelo de P05. animations.ts mezcla Idle, Walk y Run por desplazamiento real, con ciclos calibrados a 1,80 y 2,85 m. contact.ts limita la sombra al apoyo disponible. El ajuste de los pies es aproximado, con compensación horizontal máxima de 5,5 cm. Puede haber deslizamiento residual en giros bruscos, cambios de ritmo o desniveles. No es captura de movimiento calibrada en el sitio.
+
+TypeScript, 17 pruebas y compilación estática correctos. La prueba de oclusión usa un obstáculo aislado. El GLB de dist coincide con el original por SHA-256. Sin nuevas dependencias ni cambios geográficos. Sigue el aviso de tamaño de Vite y la revisión pendiente de derechos geográficos antes de publicar.
+
+En Edge sin ventana sobre dist se recorrieron en ambas perspectivas el tramo occidental hasta X 471, Z 268,7 y los accesos a los dos muelles, incluido el extremo principal en X 586,7, Z 423,1. C conservó las coordenadas y en primera persona se ocultó el modelo. Evidencias de [carrera en la costanera](p06b-carrera.png), [reposo en el acceso](p06b-acceso.png) y [caminata sobre el muelle](p06b-muelle.png).
+
+## P07 · Muelle principal en revisión visual
+
+Se verificaron las 17 pruebas de P06B antes de integrar el [modelo](../runtime/muelle.glb). Regenerar con `.\.venv\Scripts\python.exe scripts/p07.py`. La salida contiene 9 456 triángulos en ocho mallas por material, 1 406 572 bytes. Dos generaciones con el mismo SHA-256. El archivo runtime/muelle.json conserva el ancla, 96 triángulos de apoyo y 24 segmentos de colisión. El piso forma un polígono continuo sin huecos.
+
+src/pier.ts reemplaza la plataforma y el acceso provisional del eje 184516327 en memoria. Conserva el otro muelle. El jugador prioriza el piso P07 sobre el terreno y respeta barandas y mástiles. La cota del agua, la ribera OSM y el terreno siguen intactos. Consultar [referencias y dimensiones](registro-evidencias.md) antes de revisar proporciones.
+
+En modo diagnóstico abrir «Vistas del muelle» o utilizar las consultas ?vista=entrada, ?vista=tablero, ?vista=balneario y ?vista=pasarela. [Acceso](p07-entrada.png) · [Lago](p07-tablero.png) · [Balneario](p07-balneario.png) · [Pasarela](p07-pasarela.png).
+
+En Edge se recorrió desde la costanera hasta el mirador en tercera persona y se regresó en primera. C conservó X 585,4 y Z 422. Tras unificar vértices en las juntas se verificaron las cuatro vistas sobre dist y el recorrido automatizado en ambos sentidos y perspectivas. TypeScript, 20 pruebas y build satisfactorios. Sigue el aviso de tamaño del bundle. No se ha publicado.
+
+## P07.1 · Refinamiento para aprobación visual
+
+[Comparación interactiva local](p071-comparacion.html) con ocho referencias privadas y cuatro pares de capturas de Edge sobre dist a 1440 × 940. Arrastrar el control para comparar desde la misma cámara.
+
+| Vista | P07 | P07.1 |
+|---|---|---|
+| Acceso | [Antes](p071-antes-entrada.png) | [Después](p071-despues-entrada.png) |
+| Tablero | [Antes](p071-antes-tablero.png) | [Después](p071-despues-tablero.png) |
+| Balneario | [Antes](p071-antes-balneario.png) | [Después](p071-despues-balneario.png) |
+| Pasarela | [Antes](p071-antes-pasarela.png) | [Después](p071-despues-pasarela.png) |
+
+Se refinó el generador de P07 sin cambiar ejes, anchos, luces entre apoyos ni posiciones de mástiles. La evidencia sigue sin permitir medirlos. Se revisaron encuentros de pilares y cabezales, se eliminaron postes visuales superpuestos en las uniones y se conservaron las juntas transitables entre madera y hormigón. Biseles interiores de 12 mm como acabado visual estimado. Se mantiene la oclusión parcial de los pilares desde la playa y la diferencia de extensión respecto de la explanada fotografiada.
+
+Los ocho materiales usan doce mapas locales de color, normales y rugosidad generados por scripts/p07.py con semilla fija. Sin fotos incorporadas ni texturas de terceros. src/pier.ts ajusta luz y sombras solo sobre el muelle. [GLB actual](../runtime/muelle.glb) de 3 116 960 bytes y 12 624 triángulos. SHA-256 `3400f73e8558844256007e0470b9e88fbc2967e591146045901cdb75f76bdf16`. La entrada P07 anterior documenta el modelo previo.
+
+Comparación de runtime/muelle.json con P07 idéntica excepto por el hash visual. Se conservan el ancla, 96 triángulos de contacto y 24 segmentos. Typecheck, 20 pruebas y build correctos. Sigue el aviso de tamaño de Vite. **Pendiente aprobación visual. P08 no iniciada.**
+## P08A · Costanera y balneario en revisión
+
+[Comparación local](p08a.html) de paseo, ribera y playa. Materiales PBR procedurales, color y normales en src/coast.ts, luz limitada a superficies y enrocado instanciado sin contacto. Mallas transitables originales de P05, muelle P07.1 sin cambios. Vistas disponibles en el selector. Typecheck, 20/20 pruebas y build correctos, aviso de tamaño Vite. Tres vistas de dist revisadas en Edge. Sin recorrido manual nuevo. Persiste el corte vertical del DSM junto a la playa y se distingue el límite entre arena y suelo. Infraestructura sin ubicación pendiente según registro. P08B en espera.
+## P08B · Vegetación en revisión
+
+[Inventario](../runtime/vegetacion.json) · [Comparaciones privadas](p08b.html) · [Modelos](../runtime/vegetacion.glb). Cinco nodos de parque, una hipótesis fotográfica junto al acceso y césped en el parque recortado. Sin cambios de terreno, muelle o costa. Regenerar desde la raíz con .venv/Scripts/python.exe scripts/p08b.py. Instancias, dos niveles de detalle a 68 m, hojas con recorte alfa y viento próximo, sombras precalculadas en la escena tras los primeros fotogramas. Colisiones cilíndricas simplificadas.
+
+Typecheck, 20 pruebas y build aprobados con aviso de tamaño Vite. Ambas perspectivas recorrieron el muelle en pruebas con los seis obstáculos. Se verificaron altura DSM, bloqueo central y contacto a un metro al este. Tres vistas de dist en Edge, sin repetición manual del recorrido completo. Pendientes de control de campo las posiciones fotográficas, dimensiones y especies. No se inició P08C.
+## P08C · Mobiliario en revisión visual
+
+[Comparación privada](p08c.html) · [Inventario](../runtime/mobiliario.json) · [GLB](../runtime/mobiliario.glb). P08B verificada con su inventario, modelos y pruebas de contacto. Cuatro bancas, dos maceteros y dos faroles propuestos. Tres modelos con materiales compartidos, instancias y cajas de contacto independientes. Regenerar con .venv/Scripts/python.exe scripts/p08c.py. Sin cambios al terreno, vegetación, muelles ni superficies.
+
+El generador comprobó ocho envolventes sobre suelo, disjuntas de rutas, tablero, troncos y entre sí. Margen mínimo al sendero de 0,164 m en el modelo. TypeScript, 20 pruebas y build satisfactorios, con aviso de tamaño de Vite. Comprobado contacto central, apoyos de bancas y recorrido automatizado al muelle en ambas cámaras. Tres vistas de dist en Edge. Sin recorrido manual completo. Permanecen las diferencias de pavimento y explanada de P08A. Ubicaciones y cantidades pendientes de validar. P08D sin iniciar.
+## P08D.1 · Identificación pendiente
+
+P08C comprobada mediante sus capturas, inventario y hash del GLB. [Plano de las alternativas](p08d1-huellas.svg). Las fotografías no permiten asociar inequívocamente el edificio rojizo con una huella. Se detuvo el modelado antes de crear geometría, colisiones o capturas. Sin cambios de ejecución. Se requiere una vista cenital marcada o confirmación explícita de la huella. No se inició otro edificio.
+## P08D.1R · Pendiente de confirmación
+
+[Mapa ampliado con fichas WGS84](p08d1r-mapa.svg) y [contraste de evidencias](registro-evidencias.md#p08d1r--contraste-de-identidad). Tres imágenes externas consultadas, incluida la galería vigente de Ranco Explora. Camping Monteluz inaccesible. Sin correspondencia inequívoca entre la feria, el edificio rojizo y A, B o C. Solicitar confirmación de una letra o una marca sobre la cubierta en una vista cenital. Solo documentación. P08D.1 sigue detenida sin modelado.
+## P08D.1F · Patio de comidas en revisión visual
+
+Confirmación del usuario para A. [Comparador privado](p08d1f.html) con cinco cámaras del selector y seis referencias. [GLB](../runtime/patio.glb) de 3 214 136 bytes, [parámetros](../runtime/patio.json), [fuente](../scripts/p08d1.py) y [criterios de interpretación](registro-evidencias.md#p08d1f--patio-de-comidas-confirmado). Regenerar desde la raíz con .venv/Scripts/python.exe scripts/p08d1.py. El GLB usa ejes locales de maqueta y se coloca mediante src/patio.ts. Se comprueba la orientación al cargar. Sin cambios en los recursos aprobados de terreno, muelle, mobiliario o vegetación.
+
+Typecheck, 22 pruebas en ocho archivos y build satisfactorios con aviso de tamaño de Vite. Contacto de plataforma sobre el DSM, 40 obstáculos, entrada por pendiente y escalones, circulación entre mesas y retorno con ambas cámaras en pruebas automatizadas. Cinco capturas de dist en Edge. No se ensayó manualmente todo el recorrido. Pendiente confirmar perímetro, desniveles, orientación del frente y distribución de módulos y mobiliario. P08D.2 sin iniciar.
+## P08A.1 · Corrección del paseo ribereño en revisión
+
+Patio de comidas aprobado por el usuario. Se conservan los GLB del patio y muelle principal y los árboles. [Comparador privado](p08a1.html) con cuatro vistas normales y una variante. El tramo junto a 184516326 ahora tiene dos recorridos, bahías curvas, solera enrasada, césped y árido oscuro con bandas rojizas. Se ajustó la orientación de las instancias a los colisionadores. Las posiciones de los maceteros siguen siendo las hipótesis de P08C.
+
+Regenerar con .venv/Scripts/python.exe scripts/p05.py usando el inventario de P08C existente. scripts/p08a1.py calcula el corredor. scripts/p08c.py comprueba las bahías y los faroles. Para comparar la alternativa usar ?vista=bahia&referencia=214048. Los diagnósticos OSM siguen mostrando los ejes originales.
+
+Typecheck, 24 pruebas en nueve archivos y build satisfactorios. Vite advierte de fragmentos mayores de 500 kB. Se probó el recorrido del paseo hasta el segundo muelle y el bloqueo de la baranda con ambas cámaras. Cinco vistas revisadas en Edge sobre dist. No se ensayó manualmente todo el sector. Pendientes de aprobación visual la bifurcación y la extensión interpretada de pavimento y césped.
+## P08E · Segundo muelle en revisión visual
+
+[Comparar las tres vistas](p08e.html) · [GLB](../runtime/muelle2.glb) · [Fuente](../scripts/p08e.py) · [Anclaje y contactos](../runtime/muelle2.json). Regenerar con .venv/Scripts/python.exe scripts/p08e.py. Modelo independiente de 1 487 608 bytes. Se oculta la representación plana y se conserva su superficie de contacto. Se añadieron defensas laterales, extremo y enlace con el paseo. El selector incluye las tres cámaras.
+
+TypeScript, 24 pruebas y build satisfactorios, con aviso de tamaño de Vite. Ida y vuelta desde el paseo en ambas perspectivas, bloqueo en los cuatro segmentos y control de cota. Tres capturas de dist revisadas en Edge. SHA-256 del GLB idéntico en runtime y dist. Sin modificaciones al muelle principal. Pendiente aprobación.
+## P08D.1C · Seis locales en revisión
+
+La confirmación del usuario y las vistas 073414 y 073352 sustituyen el supuesto de cuatro módulos de P08D.1F. [Vista aérea](p08d1c-aereaPatio.png) y [comedor](p08d1c-comedor.png) en Edge. Tres locales por lado con ventanillas hacia el comedor y aleros exteriores. Separación de ejes estimada de 3,50 m y cuerpos de unos 2,96 × 2,70 m. Sin medición individual de puertas o posición exacta. Se conservan materiales y se verificó por comparación binaria la geometría de base, cerchas y comedor. La superficie continua existente queda libre fuera de los 46 colisionadores actualizados.
+
+[Modelo actualizado](../runtime/patio.glb) de 3 795 112 bytes. Regeneración con scripts/p08d1.py. TypeScript, 24 pruebas y build satisfactorios con aviso de tamaño de Vite. Verificados reparto, separación, accesos y retorno en ambas cámaras. Pendiente aprobación.
+## P08D.2 · Feria Artesanal en revisión visual
+
+[Comparador privado](p08d2.html) · [GLB](../runtime/feria.glb) · [Inventario y contactos](../runtime/feria.json) · [Generador](../scripts/p08d2.py). Regenerar desde la raíz con .venv/Scripts/python.exe scripts/p08d2.py. La única huella que contiene la referencia está íntegramente dentro del sector. Sin ampliación ni cambios al DSM. Implantación probable, distribución histórica provisional de 19 puestos. Accesos abiertos, 54 segmentos y apoyos de colisión. GLB de 4 053 208 bytes.
+
+TypeScript, 26 pruebas y build satisfactorios. Persiste aviso de tamaño de Vite. Cruce en ambos sentidos y recorrido entre bancas en primera y tercera persona por pruebas automatizadas. Fachada, patio y vista aérea revisados en Edge sobre dist. Pendiente confirmar planta interior, ubicación de puertas, estado actual de los puestos y topografía del piso. No se extendieron los senderos exteriores. Esperar aprobación.
+
+## P08F · Campesino y yunta — revisión visual pendiente
+
+[Modelo](../runtime/yunta.glb) y [generador](../scripts/p08f.py) propios con mapas locales P08C y grava procedural. Referencias privadas del usuario 074506 y 074437 del 24-12-2026 (fecha de captura, sin licencia de redistribución), mismo ángulo. Sin punto cartográfico. Centro estimado X 508, Z 283 m, unos 35 m al NE de la feria en parque 125224317. Eje paralelo al paseo y campesino hacia 238° para dejar muelle y sauce al fondo. Óvalo estimado 7,08 × 3,32 m por proporción con talla de 1,76 m. El generador verifica inclusión en césped. Tres colisionadores para figura, yunta y tronco.
+
+[General](p08f-yunta.png) y [detalle](p08f-talla.png) en Edge sobre dist. Coinciden disposición, sombrero, vara, yugo y borde de madera. Pendiente más marcada que en foto, talla y amarres simplificados. Typecheck, 26 pruebas y build correctos con aviso de tamaño. Sin prueba manual de colisiones.
+
+## P08D.2C · Feria circular pendiente de aprobación
+
+Sustituye la interpretación de P08D.2. La huella escalonada de Overture contradice la curvatura visible en 073827 y 073929 y la planta circular confirmada por el usuario. Fuente intacta. Centro local X 486,654 y Z 255,157 m y eje de acceso conservados. Radio estimado de 10,20 m por equivalencia de área (326,93 m² antes de segmentar). Reparto provisional de 19 puestos históricos en arcos de 9 y 10. Profundidad, membrana de dos picos y anclajes estimados. Se reutilizan materiales, portones y letrero.
+
+[GLB](../runtime/feria.glb) · [Cenital](p08d2c-Aerea.png) · [Exterior](p08d2c-Frente.png) · [Interior](p08d2c-Patio.png). Revisión en Edge sobre dist. 54 contactos. Typecheck, 26 pruebas y build correctos, incluido recorrido en ambas cámaras. Aviso de tamaño de Vite.

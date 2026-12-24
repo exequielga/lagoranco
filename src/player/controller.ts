@@ -1,0 +1,135 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import type { Scene } from '@babylonjs/core/scene'
+import { settings } from './config'
+
+type Ground = (x:number,z:number) => number | undefined
+
+// El tablero P07 tiene prioridad sobre el DSM bajo su acceso.
+// Indexar sus caras una vez permite consultar el contacto vertical sin recorrer toda la escena.
+export function groundIndex(scene:Scene, bounds:number[]):Ground {
+  const [west,south,east,north] = bounds as [number,number,number,number]
+  const cells = new Map<number,Ground[]>()
+  const cell = (v:number) => Math.floor(v/10)
+  const key = (i:number,j:number) => i*10000+j
+  const rails=['P07:barandas','P08E:barandas','Costa:pasamanos','Costa:tubos'].flatMap(name=>
+    scene.getMeshByName(name)?.metadata?.segments ?? [])
+  const barriers=rails.map(([[x,z],[u,v]]:[[number,number],[number,number]])=>{
+    const dx=u-x,dz=v-z
+    return (a:number,b:number)=>{
+      const t=Math.min(1,Math.max(0,((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz)))
+      return (a-x-t*dx)**2+(b-z-t*dz)**2<.15**2
+    }
+  })
+  for(const m of scene.meshes){
+    if(m.checkCollisions && m.name.startsWith('P08C:'))barriers.push(m.metadata.blocks)
+    if(m.checkCollisions && m.name.startsWith('P08B:')){
+      const {x,z}=m.position,r=m.metadata.radius
+      barriers.push((a:number,b:number)=>(a-x)**2+(b-z)**2<r*r)
+    }
+  }
+  const meshes=scene.meshes.filter(m=>m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
+  meshes.sort((a,b)=>Number(b.name==='P07:piso')-Number(a.name==='P07:piso'))
+  for(const mesh of meshes){
+    const positions=mesh.getVerticesData('position')!
+    const indices=mesh.getIndices()!
+    const vertex=(i:number)=>Vector3.FromArray(positions,indices[i]!*3)
+    for(let i=0;i<indices.length;i+=3){
+      const a=vertex(i), b=vertex(i+1), c=vertex(i+2)
+      const u=b.subtract(a), v=c.subtract(a)
+      const det=u.x*v.z-u.z*v.x
+      if(Math.abs(det)<1e-10) continue
+      const sample:Ground=(x,z)=>{
+        const m=((x-a.x)*v.z-(z-a.z)*v.x)/det
+        const n=((z-a.z)*u.x-(x-a.x)*u.z)/det
+        if(m>=-1e-6 && n>=-1e-6 && m+n<=1.000001) return a.y+m*u.y+n*v.y
+      }
+      for(let x=cell(Math.min(a.x,b.x,c.x));x<=cell(Math.max(a.x,b.x,c.x));x++){
+        for(let z=cell(Math.min(a.z,b.z,c.z));z<=cell(Math.max(a.z,b.z,c.z));z++){
+          const k=key(x,z)
+          if(!cells.has(k)) cells.set(k,[])
+          cells.get(k)!.push(sample)
+        }
+      }
+    }
+  }
+  const fair=scene.metadata?.fairFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
+  const patio=scene.metadata?.patioFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
+  return (x,z)=>{
+    if(x<west || x>east || z<south || z>north) return
+    if(barriers.some((blocked:(a:number,b:number)=>boolean)=>blocked(x,z)))return
+    for(const sample of cells.get(key(cell(x),cell(z))) ?? []){
+      const y=sample(x,z)
+      if(y!==undefined){
+        const h=patio?patio(x,z,y):y
+        return h===undefined||!fair?h:fair(x,z,h)
+      }
+    }
+  }
+}
+
+export class Walker {
+  readonly position=Vector3.Zero()
+  yaw=0
+  pitch=0
+  private vertical=0
+  private readonly ring=Array.from({length:8},(_,i)=>[
+    Math.cos(i*Math.PI/4)*settings.radius, Math.sin(i*Math.PI/4)*settings.radius
+  ] as const)
+
+  constructor(private readonly floor:Ground){this.reset()}
+
+  private support(x:number,z:number){
+    const y=this.floor(x,z)
+    if(y===undefined || this.ring.some(([dx,dz])=>this.floor(x+dx,z+dz)===undefined)) return
+    return y
+  }
+
+  reset(){
+    const {x,z,yaw}=settings.spawn
+    const y=this.support(x,z)
+    if(y===undefined) throw Error('Punto de aparición sin superficie P05')
+    this.position.set(x,y+settings.eye,z)
+    this.yaw=yaw
+    this.pitch=.14
+    this.vertical=0
+  }
+
+  look(dx:number,dy:number){
+    this.yaw+=dx*settings.sensitivity
+    this.pitch=Math.max(-1.5,Math.min(1.5,this.pitch+dy*settings.sensitivity))
+  }
+
+  advance(seconds:number,forward:number,right:number,running:boolean){
+    const scale=(running?settings.run:settings.walk)/Math.max(1,Math.hypot(forward,right))
+    const sx=Math.sin(this.yaw), cz=Math.cos(this.yaw)
+    // Subpasos de hasta 3,9 cm. No recuperar tiempo perdido en pestañas suspendidas.
+    const time=Math.min(.25,seconds)
+    const count=Math.ceil(time*90)
+    if(count<=0)return
+    const dt=time/count
+    const dx=(forward*sx+right*cz)*scale*dt
+    const dz=(forward*cz-right*sx)*scale*dt
+    const p=this.position
+    for(let i=0;i<count;i++){
+      const base=this.floor(p.x,p.z)!
+      const move=(x:number,z:number)=>{
+        const h=this.support(x,z)
+        if(h===undefined || Math.abs(h-base)>settings.step) return false
+        p.x=x
+        p.z=z
+        return true
+      }
+      if((dx||dz) && !move(p.x+dx,p.z+dz)){
+        if(dx) move(p.x+dx,p.z)
+        if(dz) move(p.x,p.z+dz)
+      }
+      const eye=this.floor(p.x,p.z)!+settings.eye
+      this.vertical-=settings.gravity*dt
+      p.y+=this.vertical*dt
+      if(p.y<=eye+settings.step){
+        p.y=eye
+        this.vertical=0
+      }
+    }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "crs": "EPSG:32718 local XZ, Y sobre DSM P04",
+  "recurso": "vegetacion.glb",
+  "especie": null,
+  "dimensiones": "Envolventes y radios visuales estimados, sin medicion",
+  "arboles": [
+    {
+      "id": "10920130558",
+      "xz": [
+        473.6523,
+        260.6646
+      ],
+      "modelo": "parque",
+      "escala": 1,
+      "alto_m": 9.77,
+      "copa_m": 11.15,
+      "radio_m": 0.41,
+      "fuente": "OSM natural=tree P03",
+      "confianza_posicion": "cartografica"
+    },
+    {
+      "id": "10920130559",
+      "xz": [
+        569.8405,
+        306.0953
+      ],
+      "modelo": "parque",
+      "escala": 1,
+      "alto_m": 9.77,
+      "copa_m": 11.15,
+      "radio_m": 0.41,
+      "fuente": "OSM natural=tree P03",
+      "confianza_posicion": "cartografica"
+    },
+    {
+      "id": "10920130560",
+      "xz": [
+        551.1772,
+        291.6287
+      ],
+      "modelo": "parque",
+      "escala": 1,
+      "alto_m": 9.77,
+      "copa_m": 11.15,
+      "radio_m": 0.41,
+      "fuente": "OSM natural=tree P03",
+      "confianza_posicion": "cartografica"
+    },
+    {
+      "id": "10920130561",
+      "xz": [
+        514.4997,
+        269.0433
+      ],
+      "modelo": "parque",
+      "escala": 1,
+      "alto_m": 9.77,
+      "copa_m": 11.15,
+      "radio_m": 0.41,
+      "fuente": "OSM natural=tree P03",
+      "confianza_posicion": "cartografica"
+    },
+    {
+      "id": "10920130562",
+      "xz": [
+        501.4072,
+        273.961
+      ],
+      "modelo": "parque",
+      "escala": 1,
+      "alto_m": 9.77,
+      "copa_m": 11.15,
+      "radio_m": 0.41,
+      "fuente": "OSM natural=tree P03",
+      "confianza_posicion": "cartografica"
+    },
+    {
+      "id": "foto-201457",
+      "xz": [
+        653.732,
+        420.9385
+      ],
+      "modelo": "colgante",
+      "escala": 1.22,
+      "alto_m": 11.72,
+      "copa_m": 14.09,
+      "radio_m": 0.5,
+      "fuente": "201457 y 201435, eje 184516327",
+      "confianza_posicion": "baja, hipotesis relativa"
+    }
+  ],
+  "cobertura": {
+    "id": "125224317",
+    "modelo": "pasto procedural",
+    "fuente": "P05 parque, 201342",
+    "confianza": "limite OSM, cobertura estimada"
+  },
+  "pendientes": [
+    "Palmeras 201342 y 201435",
+    "Arboleda y matorral de playa 201401"
+  ]
+}

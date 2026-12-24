@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lago Ranco 3D · Muelle y costanera</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header><h1><svg width="38" height="32" viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 19 13 5l8 10 6-7 9 11M2 23q4-3 9 0t9 0 9 0 8 0M2 29q4-3 9 0t9 0 9 0 8 0"/></svg>Lago Ranco <span>3D</span></h1>
+<nav><button data-view="explorar">Explorar</button><button data-view="superficies">Superficies</button><button data-view="costanera">Costanera</button><button data-view="acceso">Acceso</button><button data-view="aerea">Aérea</button><button data-view="libre">Orilla · Libre</button><button data-view="comparar">Comparar</button></nav>
+<small>UTM 18S　/　EPSG:32718</small></header>
+<main>
+<canvas tabindex="0" aria-label="Vista tridimensional de la costanera"></canvas>
+<div id="walkHud">
+<div id="location"></div>
+<div id="credit">“Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Pose adaptada</div>
+<button id="resume">Iniciar recorrido · Capturar ratón</button>
+</div>
+<svg id="map" aria-hidden="true"></svg>
+<details open>
+<summary>Capas de diagnóstico</summary>
+<select id="pierView" aria-label="Vistas del muelle">
+<option value="" disabled>Vistas del muelle</option>
+<optgroup label="Feria artesanal"><option value="feriaFrente">Fachada</option><option value="feriaPatio">Patio interior</option><option value="feriaAerea">Vista superior</option></optgroup>
+<optgroup label="Muelle 2"><option value="chicoLateral">Lateral</option><option value="chicoAereo">Desde arriba</option><option value="chicoPie">Peatonal</option></optgroup>
+<optgroup label="Costanera"><option value="borde">Paseo desde arriba</option><option value="enlace">Segundo muelle</option><option value="longitudinal">Paseo longitudinal</option><option value="cruce">Cruce de senderos</option><option value="bahia">Bahía de bancas</option></optgroup>
+<optgroup label="Patio de comidas"><option value="desdeMuelle">Desde el muelle</option><option value="fachada">Fachada</option><option value="lateral">Lateral</option><option value="comedor">Comedor</option><option value="aereaPatio">Patio desde arriba</option></optgroup>
+<option value="bancos">Bancas y faroles</option><option value="flores">Maceteros</option><option value="descanso">Descanso</option>
+<option value="arbol">Arbol del acceso</option><option value="parque">Parque</option><option value="copas">Arboleda</option>
+<option value="paseo">Paseo</option><option value="ribera">Enrocado</option><option value="playa">Playa</option>
+<option value="entrada">Entrada</option><option value="tablero">Hacia el lago</option>
+<option value="balneario">Balneario</option><option value="pasarela">Pasarela</option>
+</select>
+<label><input type="checkbox" id="malla">Malla de elevación</label>
+<label><input type="checkbox" id="osm">Orilla OSM</label>
+<label><input type="checkbox" id="dga">Orilla DGA</label>
+<label><input type="checkbox" id="limite">Sector jugable</label>
+<label><input type="checkbox" id="vias">Vías y senderos</label>
+<label><input type="checkbox" id="huellas">Huellas</label>
+<label><input type="checkbox" id="muelles">Muelles</label>
+<div class="legend"><small>SUPERFICIES PROVISIONALES</small>
+<span>Hormigón</span><span>Sendero</span><span>Madera</span><span>Playa</span><span>Parque</span><span>Roca</span></div>
+<p id="delta" hidden>Separación mediana<br><strong>121,4 m</strong></p>
+</details>
+</main>
+<footer><div><small>SECTOR 01　 /　 400 × 300 m</small><h2>Muelle y costanera</h2></div>
+<div id="hint"></div><output>Preparando sector…</output></footer>
+<script type="module" src="/src/main.ts"></script>
+</body></html>
+
