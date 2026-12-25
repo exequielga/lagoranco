@@ -60,7 +60,7 @@ green=sh.union_all([area((322,523),(636,232),(701,303),(451,552),(389,622)),
 def footprint(m):
     return sh.union_all([Polygon(t) for t in np.array(m['vertices'])[np.array(m['indices']).reshape(-1,3)]])
 paths=sh.union_all([footprint(read('p05')['meshes'][k]) for k in ('sendero','franja','alerta')])
-green=green-paths-footprint(read('playa')['rojizo']).buffer(.1)
+green=green-paths-sh.union_all([footprint(read('playa')[k]) for k in ('rojizo','grada','inferior','verde')])
 walk=walk.union(paths.intersection(area((608,202),(630,180),(742,302),(708,330))))
 blue=stripe(substring(banks[0],0,2.55),5)
 d=read('muelle-costanera/elevacion')

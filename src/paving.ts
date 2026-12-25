@@ -2,7 +2,7 @@ import road from '../runtime/vialidad.json'
 import bay from '../runtime/ensenada.json'
 import pier from '../runtime/muelle2.json'
 import beach from '../runtime/playa.json'
-import {beachHeight} from './beach'
+import {beachHeight,stepHeight} from './beach'
 import {coastFinish} from './coast'
 import type {Mesh} from '@babylonjs/core/Meshes/mesh'
 import type {Sector} from './data'
@@ -34,7 +34,7 @@ export function addPaving(paving:Sector['paving'],s:Surface,mesh:Factory,finish:
     strip.isPickable=false
     strip.freezeWorldMatrix()
   }
-  const skipped=new Set(bay.skip)
+  const cuts:Record<string,number[]>=bay.skip
   for(const [id,part] of Object.entries({...paving.meshes,...beach})){
     const positions:number[]=[]
     const anchor=part.ancla
@@ -47,17 +47,18 @@ export function addPaving(paving:Sector['paving'],s:Surface,mesh:Factory,finish:
         const t=(z-v)/(b-v)
         return t>=-1e-6 && t<=1.000001 && Math.abs(x-u-t*(a-u))<.0001
       })
-      const y=anchor && !onCoast?s.height(anchor[0]!,anchor[1]!):['playa','borde','verde','rojizo','suelo'].includes(key)?beachHeight(s,x,z):s.height(x,z)
+      const y=anchor && !onCoast?s.height(anchor[0]!,anchor[1]!):['playa','borde','verde','rojizo','grada','inferior','suelo'].includes(key)?stepHeight(s,x,z,key):s.height(x,z)
       positions.push(x,y,z)
     }
     if(id===pier.id)positions.splice(0,positions.length,...pier.deck.flatMap(([x,z,y])=>[x!,y!,z!]))
-    const indices=id===pier.id?pier.indices:id==='suelo'?part.indices.filter((_,i)=>!skipped.has(Math.floor(i/3))):part.indices
+    const skipped=new Set(cuts[id])
+    const indices=id===pier.id?pier.indices:skipped.size?part.indices.filter((_,i)=>!skipped.has(Math.floor(i/3))):part.indices
     const m=mesh('P05:'+id,positions,indices)
-    finish(m,key==='verde'?'parque':key==='borde'?'playa':key,positions)
+    finish(m,key==='verde'?'parque':key==='borde'?'playa':key==='grada'||key==='inferior'?'rojizo':key,positions)
     m.checkCollisions=true
     m.freezeWorldMatrix()
   }
-  for(const [key,kind] of [['paseo','sendero'],['cala','playa'],['resto','suelo']] as const){
+  for(const [key,kind] of [['paseo','sendero'],['cala','playa'],['resto','suelo'],['acceso','sendero'],['cesped','parque'],['guia','franja']] as const){
     const part=bay[key]
     const positions=part.vertices.flatMap(([x,z,y])=>[x!,y!,z!])
     const m=mesh('P05:'+key,positions,part.indices)

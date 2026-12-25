@@ -251,15 +251,19 @@ slab(terrace,'Tablas',.18,np.array([1.,0.]))
 
 lights=[(6,-1),(21,-1),(33.5,-1),(46,-1),(58.4,-1),(58.4,1)]
 posts=set()
+# Desde A (tierra) hacia B (lago), u positivo a la derecha.
+# Desde el fin de la terraza (s=19) hasta L, sin ocupar vanos con luminarias.
+bays={-1:{1,10},1:{4,7,10,13}}
 def redrail(a,b,steps,solid=True):
     a,b=np.array(a),np.array(b)
     barrier(a,b)
     def at(p,y):return (*p,level(*p)+y)
     points=np.linspace(a,b,steps+1)
-    if solid and a[0]>=6:
+    if solid and b[0]==L:
         side=np.sign(a[1])
-        for p,q in zip(points,points[1:]):
-            if any(k==side and p[0]-.05<=s<=q[0]+.05 for s,k in lights):continue
+        for index in sorted(bays[side]):
+            p,q=points[index:index+2]
+            assert p[0]>=19 and not any(k==side and p[0]-.05<=s<=q[0]+.05 for s,k in lights)
             u=p[1]-side*.28
             lo,hi=p[0]+.17,q[0]-.17
             beam('Hormigon',(lo,u,height+.405),(hi,u,height+.405),.46,.095)
@@ -278,6 +282,7 @@ for side in [-1,1]:
     # Dejar libre la confluencia oblicua del acceso peatonal 1175111768.
     for start,finish in ([(.8,6),(6,8),(19,L)] if side<0 else [(8,L)]):
         redrail((start,side*3.72),(finish,side*3.72),max(1,round((finish-start)/3.45)))
+
 # P07.2: terraza junto al sauce. Mantener las coordenadas P08B y P08C.
 tree=next(t for t in json.loads((root/'vegetacion.json').read_bytes())['arboles'] if t['modelo']=='colgante')
 tx,tu=frame@(np.array(tree['xz'])-A)

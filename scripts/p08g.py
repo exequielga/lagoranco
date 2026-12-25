@@ -7,22 +7,34 @@ from shapely.geometry import LineString, Polygon, box
 
 root=Path(__file__).resolve().parents[1]/'runtime'
 meshes=json.loads((root/'p05.json').read_bytes())['meshes']
-patch=Polygon([(654,414),(664,410),(685,406),(706,419),(706,430),(684,425),(661,428)])
-# Arco de retorno junto al extremo occidental del balneario.
-center=np.array([676.,412.])
-def arc(t):
-    return center+np.array([6*np.cos(t),4*np.sin(t)])
-path=LineString([[656,412], [662,414], [669,415],*[arc(t) for t in np.linspace(2.44,-1.07,54)],[679,407]])
-red=path.buffer(1.23)
-green=Polygon([(655,412),(662,411),(679,406),*[arc(t) for t in np.linspace(-1.07,2.44,54)],(662,416),(656,421)]).buffer(.85)
-# Transición seca fuera de la línea OSM, sin extender la playa cartográfica.
-margin=patch.difference(green).difference(red)
+# 215526: eje del borde superior, estimado entre el acceso y media playa.
+controls=np.array([(657,416),(664,416.8),(673,416.2),(682,418.4),(690,418.7),
+    (700,421.8),(707,424.8),(716,424.3),(728,424.6),(743,428.3),
+    (755,428.1),(769,432.7),(779,432.5)])
+tangents=np.gradient(controls[:,1],controls[:,0])
+def center(x):
+    i=np.searchsorted(controls[:,0],x,side='right')-1
+    i=min(i,len(controls)-2)
+    (l,a),(r,b)=controls[i:i+2]
+    t=(x-l)/(r-l)
+    return a+(b-a)*t*t*(3-2*t)+(r-l)*t*(1-t)*((1-t)*tangents[i]-t*tangents[i+1])
+xs=np.arange(657,779.01,.5)
+line=np.array([[x,center(x)] for x in xs])
+def band(a,b):
+    return Polygon(np.vstack([line+[0,a],line[::-1]+[0,b]]))
+red=band(-2.24,0)
+steps=band(0,.86)
+low=band(.86,1.72)
+green=band(-9,-2.24)
+patch=band(-9,6)
+margin=band(1.72,6)
+(root/'gradas.json').write_text(json.dumps(line[:,1].round(6).tolist()))
 out={}
+layers={}
 for name in ['suelo','playa']:
     original=meshes[name]
     vertices=np.array(original['vertices'])
     cells=[Polygon(t) for t in vertices[np.array(original['indices']).reshape(-1,3)]]
-    layers={}
     def emit(key,geom):
         if geom.area<1e-8:return
         pts,idx=layers.setdefault(key,([],[]))
@@ -41,18 +53,23 @@ for name in ['suelo','playa']:
             for j in range(int(z//4)*4,int(v)+1,4):
                 tile=cell.intersection(box(i,j,i+4,j+4))
                 if tile.area<1e-8:continue
-                if name=='suelo' and tile.intersects(patch):
+                if tile.intersects(patch):
                     part=tile.intersection(patch)
                     emit('rojizo',part.intersection(red))
-                    emit('verde',part.difference(red).intersection(green))
+                    emit('grada',part.intersection(steps))
+                    emit('inferior',part.intersection(low))
+                    emit('verde',part.intersection(green))
                     emit('borde',part.intersection(margin))
                     emit(name,tile.difference(patch))
                 else:emit(name,tile)
+    if name=='suelo':
+        area=sum(c.area for c in cells)
+        continue
     total=0
     for key,(pts,idx) in layers.items():
         arr=np.array(pts).round(6)
         unique,rev=np.unique(arr,axis=0,return_inverse=True)
         out[key]=dict(vertices=unique.tolist(),indices=rev.flatten().tolist(),ancla=None)
         total+=sum(Polygon(t).area for t in arr.reshape(-1,3,2))
-    assert abs(total-sum(c.area for c in cells))<.01
+    assert abs(total-area-sum(c.area for c in cells))<.01
 (root/'playa.json').write_text(json.dumps(out,separators=(',',':')))

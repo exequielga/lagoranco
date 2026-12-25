@@ -1,3 +1,4 @@
+import {beachHeight} from './beach'
 import road from '../runtime/vialidad.json'
 import {gravel} from './sculpture'
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
@@ -17,14 +18,14 @@ import inventory from '../runtime/vegetacion.json'
 import url from '../runtime/vegetacion.glb?url&no-inline'
 
 const trees=[...inventory.arboles,...road.copas.map((xz,i)=>({
-  xz,id:'copa-vial-'+i,modelo:'parque',escala:[1.14,1,.95,.91,1.15,.87,.93,1][i]!,radio_m:.37
+  xz,id:'copa-vial-'+i,modelo:i===7?'colgante':'parque',escala:[1.14,1,.95,.91,1.15,.87,.93,1][i]!,radio_m:i===7?.46:.37
 }))]
 
 export function trunks(scene:Scene,s:Surface){
   for(const tree of [...trees,...road.palmas.map((xz,i)=>({xz,id:'palma-'+i,radio_m:.14}))]){
     const [x,z]=tree.xz as [number,number]
     const trunk=CreateCylinder('P08B:'+tree.id,{diameter:2*tree.radio_m,height:3,tessellation:10},scene)
-    trunk.position.set(x,s.height(x,z)+1.5,z)
+    trunk.position.set(x,(tree.id==='copa-vial-7'?beachHeight(s,x,z):s.height(x,z))+1.5,z)
     trunk.metadata={radius:tree.radio_m}
     trunk.checkCollisions=true
     trunk.isVisible=false
@@ -105,7 +106,7 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
       for(const [i,tree] of group.entries()){
         const m=i?base.createInstance(tree.id+part):base
         const [x,z]=tree.xz as [number,number]
-        m.position.set(x,s.height(x,z),z)
+        m.position.set(x,tree.id==='copa-vial-7'?beachHeight(s,x,z):s.height(x,z),z)
         m.scaling.setAll(tree.escala)
         m.rotation.y=i*2.4
         m.isPickable=false

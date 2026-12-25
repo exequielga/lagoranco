@@ -1,3 +1,4 @@
+import bay from '../runtime/ensenada.json'
 import road from '../runtime/vialidad.json'
 import pier from '../runtime/muelle.json'
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
@@ -10,11 +11,13 @@ import url from '../runtime/mobiliario.glb?url&no-inline'
 import inventory from '../runtime/mobiliario.json'
 
 export function furnitureContacts(scene:Scene,s:Surface){
-  return inventory.instancias.map(item=>{
+  return inventory.instancias.map(source=>{
+    const bench=bay.benches[['banca-5','banca-6','banca-7'].indexOf(source.id)]
+    const item=bench?{...source,...bench}:source
     const [x,z]=item.xz as [number,number]
     const [width,depth,height]=item.modelo==='farol'?[.14,.14,3.05]:item.dimensiones_m as [number,number,number]
     const angle=item.rumbo_deg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle)
-    const y=item.id==='banca-1'?pier.benchY:s.height(x,z)
+    const y=bench?bay.flat:item.id==='banca-1'?pier.benchY:s.height(x,z)
     const body=CreateBox('P08C:'+item.id,{width,depth,height},scene)
     body.position.set(x,y+height/2,z)
     body.rotation.y=angle

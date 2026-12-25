@@ -13,6 +13,7 @@ import roads from '../runtime/muelle-costanera/trazados.json'
 import buildings from '../runtime/muelle-costanera/huellas.json'
 import paving from '../runtime/p05.json'
 import {secondaryContacts} from '../src/secondary'
+import bay from '../runtime/ensenada.json'
 import spec from '../runtime/muelle2.json'
 import {furnitureContacts} from '../src/furniture'
 import {followCamera} from '../src/player/camera'
@@ -46,10 +47,20 @@ test.each([false,true])('paseo de borde, baranda y acceso al segundo muelle en t
     const here=(r:number,d:number)=>[
       spec.anchor[0]!+r*Math.cos(spec.yaw)+d*Math.sin(spec.yaw),
       spec.anchor[1]!-r*Math.sin(spec.yaw)+d*Math.cos(spec.yaw)]
+    for(const side of [-1,1]){
+      for(const d of [-.8,0,.8,2,8,15]){
+        expect(floor(...here(side*1.7,d) as [number,number])).toBeDefined()
+        if(d>0)expect(floor(...here(side*(spec.width/2-.075),d) as [number,number])).toBeUndefined()
+      }
+    }
     expect(floor(...here(5,2) as [number,number])).toBeUndefined()
     expect(floor(...here(7,3) as [number,number])).toBeUndefined()
     const route=[...paving.paseo.slice(1),[586,364.8],here(0,15.4),here(1.4,15.4),
-      here(0,3),here(0,-1),here(9,-1),here(9,4.4),here(64,4.4)]
+      here(0,3),here(0,-1),here(9,-1),...bay.edge.slice(7,-2).map(([x,z])=>{
+        const point=[x!+3.26*Math.sin(spec.yaw)*-1,z!-3.26*Math.cos(spec.yaw)]
+        expect(floor(point[0]!,point[1]!)).toBeCloseTo(bay.flat,5)
+        return point
+      })]
     for(const point of route){
       const [tx,tz]=point as [number,number]
       const dist=Math.hypot(tx-p.x,tz-p.z)

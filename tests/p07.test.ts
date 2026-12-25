@@ -26,6 +26,13 @@ const data={...parseSector(manifest,manifest.id),dem,water,manifest,roads,buildi
 const axis=roads.vias.find(f=>f.id===pier.id)!.geom.coordinates as [number,number][]
 test('el GLB parte de la unión del sendero con el eje principal',()=>{
   expect(pier.anchor).toEqual(axis[2])
+  const seats=pier.walls.filter(w=>w[4]===.46)
+  const [ax,az]=axis[2]!,[bx,bz]=axis[1]!
+  const right=seats.filter(w=>{
+    const [x,z]=w[0] as [number,number]
+    return (x-ax)*(bz-az)-(z-az)*(bx-ax)>0
+  })
+  expect([seats.length-right.length,right.length]).toEqual([2,4])
   expect(roads.vias.find(f=>f.id==='1175111768')!.geom.coordinates).toContainEqual(pier.anchor)
 })
 
@@ -91,7 +98,9 @@ test.each([false,true])('recorrido por los dos tramos, mirador y retorno, tercer
     walk(...deck(5.4,0))
     expect(floor(...deck(7,5.82))).toBeUndefined()
     expect(floor(...deck(3.9,7.8))).toBeUndefined()
-    expect(floor(...deck(12,3.30))).toBeUndefined()
+    expect(floor(...deck(12,3.30))).toBeDefined()
+    for(const s of [23.68,34.133,44.587,55.04])expect(floor(...deck(s,3.30))).toBeUndefined()
+    for(const s of [24.158,55.108])expect(floor(...deck(s,-3.30))).toBeUndefined()
 
     walk(...axis[1]!)
     walk(...axis[0]!)

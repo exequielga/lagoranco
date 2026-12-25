@@ -145,18 +145,15 @@ assert 1<level<3
 wood=paving['meshes']['madera']['vertices']
 seam={tuple(q) for q in wood if tuple(q) in map(tuple,part['vertices'])}
 assert len(seam)==3
-ys=np.array([surface(p)-level if tuple(p) in seam else 0. for p in part['vertices']])
-tris=np.array(part['indices']).reshape(-1,3)
-# P08E.1. Mantener los tres contactos originales y ensanchar pasado el umbral.
+# Prolongar la junta oblicua de P05 hasta ambos laterales paralelos.
 length=16.2
 half=2.12
-mouth=1.5
-join=sorted(i for i,p in enumerate(part['vertices']) if tuple(p) in seam)
-join.sort(key=lambda i:local[i,0])
-local=np.array([*local[join],[-mouth,1.1],[mouth,1.1],
-                [-half,2.4],[half,2.4],[-half,length],[half,length]])
-ys=np.array([*ys[join],0,0,0,0,0,0])
-tris=np.array([[0,1,3],[1,2,4],[1,4,3],[3,4,5],[4,6,5],[5,6,7],[6,8,7]])
+joint=(np.array(sorted(seam))-anchor)@frame.T
+joint=joint[joint[:,0].argsort()]
+joint[[0,-1]]*=half/abs(joint[[0,-1],0:1])
+local=np.array([*joint,[-half,1.1],[half,1.1],[-half,length],[half,length]])
+ys=np.array([surface(world(*q))-level for q in joint]+[0.]*4)
+tris=np.array([[0,1,3],[1,2,4],[1,4,3],[3,4,5],[4,6,5]])
 outline=union_all([Polygon(local[t]) for t in tris])
 def deck(x,z,dy=0):
     for t in tris:
@@ -192,7 +189,7 @@ def cross(a,b):
     beam('Acero',(*a,mid),(*b,mid),.075)
     beam('Mojado',(*a,bottom+.04),(*b,bottom+.04),.064)
 for i,z in enumerate(rows):
-    span=1.32 if i==0 else half-.16
+    span=half-.16
     beam('Acero',(-span-.12,z,-.236),(span+.12,z,-.236),.128,.09)
     for side in [-1,0,1]:
         x=side*span
@@ -204,7 +201,7 @@ for i,z in enumerate(rows):
             for h in [mid,-.22]:
                 pipe('Pernos',(x,z,h),(x+side*.083,z,h),.026)
         if i:
-            prev=side*(1.32 if i==1 else span)
+            prev=side*span
             beam('Acero',(prev,rows[i-1],-.14),(x,z,-.14),.135,.14)
             if side:cross((prev,rows[i-1]),(x,z))
 finish('Soporte')
@@ -225,14 +222,13 @@ def guard(a,b):
         beam('Oxido',(*a,h),(*b,h),w,d)
 e=length-.084
 for side in [-1,1]:
-    x=(mouth-.075)*side
+    x=(half-.075)*side
     start=outline.intersection(box(x-.001,-1,x+.001,1)).bounds[1]+.065
-    guard((x,start),(x,1.1))
-    guard((x,1.1),(side*(half-.075),2.4))
-    guard((side*(half-.075),2.4),(side*(half-.075),e))
+    guard((x,start),(x,e))
     if side<0:
         # Encuentro con el último poste del paseo sin prolongar el eje.
-        link=(np.array(paving['baranda'][-1])-anchor)@frame.T
+        a,b=(np.array(paving['baranda'][-2:])-anchor)@frame.T
+        link=a+(b-a)*(x-a[0])/(b[0]-a[0])
         segments.append([world(*link),world(x,start)])
         for h,w,d in [(1.014,.125,.094),(.082,.072,.064)]:
             beam('Oxido',(*link,h),(x,start,h),w,d)
@@ -264,24 +260,43 @@ start=7.
 end=67.
 def nearWater(x):
     return line.intersection(LineString([(x,-1),(x,31)])).y
-def rise(x,z):
-    return min(1,max(0,(x-2)/5),max(0,(end-x)/5))*min(1,max(0,(z-1.25)/3.6))
+# Ancho del tramo P08A.2 sin los bolsillos de las bancas.
+width=4.35*1.5
+flat=read('muelle.json')['benchY']
+def curve(r):
+    phase=2*math.pi*(r-start)/(end-start)
+    q=math.sin(phase)
+    d=wallZ+1.35*q**3
+    slope=1.35*3*q*q*math.cos(phase)*2*math.pi/(end-start)
+    return np.array([r,d]),unit(np.array([-slope,1.]))
+def parallel(r,offset):
+    p,n=curve(r)
+    return p-offset*n
+stations=np.arange(7,68)
+def strip(a,b):
+    return Polygon([parallel(r,a) for r in stations]+[parallel(r,b) for r in stations[::-1]])
+wall=[parallel(r,0) for r in stations]
+top=strip(0,width)
+
+verge=box(10.2,-8.2,29,-7)
+garden=Polygon([*map(tuple,[parallel(r,width) for r in stations]),(end,-7),(start,-7)])
+sand=Polygon([*wall,(end,31),(start,31)])
+# Los dos encuentros ajustan el desnivel fuera de los 60 m de paseo.
+entry=Polygon([(half,-7),(start,-7),(start,mouthZ),(half,mouthZ)])
+exitPad=box(end,-7,70,wallZ)
 def grade(x,z):
     y=surface(world(x,z))
-    target=1.85+1.22*min(1,max(0,(x-start)/18))
-    return float(y+max(0,target-y)*rise(x,z))
-walk=box(1.5,mouthZ,start,31)
-sand=box(start,wallZ,end,31)
-top=box(2,1.25,end,wallZ).difference(walk)
-result={k:dict(vertices=[],indices=[]) for k in ['paseo','cala','resto']}
-skip=[]
-def emit(poly,k):
+    blend=min(1.,max(0.,(x-half)/(start-half)),max(0.,(70-x)/3),max(0.,(z+7)/4))
+    return float(y+(flat-y)*blend)
+result={k:dict(vertices=[],indices=[]) for k in ['paseo','cala','resto','cesped','guia','acceso']}
+skip={}
+def emit(poly,k,original=False):
     if poly.area<1e-9:return
     out=result[k]
     for tri in sh.constrained_delaunay_triangles(poly).geoms:
         if tri.area<1e-8:continue
         for x,z in list(orient_polygons(tri).exterior.coords)[:3]:
-            y=grade(x,z)
+            y=surface(world(x,z)) if original else grade(x,z)
             if k=='cala':
                 d=line.distance(sh.Point(x,z))
                 y=surface(world(x,z))
@@ -289,24 +304,45 @@ def emit(poly,k):
                 y=float(y*(1-f)+min(y,.045+.082*d)*f)
             out['indices'].append(len(out['vertices']))
             out['vertices'].append([round(q,6) for q in [*world(x,z),y]])
-region=sh.union_all([walk,top,sand])
-for j,t in enumerate(np.array(soil['indices']).reshape(-1,3)):
-    tri=Polygon((np.array(soil['vertices'])[t]-anchor)@frame.T)
-    if not tri.intersects(region):continue
-    skip.append(j)
-    emit(tri.difference(region),'resto')
-    for part,k in [(top,'paseo'),(sand,'cala')]:
-        clipped=tri.intersection(part)
-        if clipped.area<1e-9:continue
-        a,b,c,d=clipped.bounds
-        for x in range(int(a),int(c)+1):
-            for z in range(int(b),int(d)+1,2):
-                emit(clipped.intersection(box(x,z,x+1,z+2)),k)
+def gridcut(poly,kind):
+    if poly.area<1e-9:return
+    a,b,c,d=poly.bounds
+    for x in range(math.floor(a),math.ceil(c)):
+        for z in range(math.floor(b),math.ceil(d)):
+            emit(poly.intersection(box(x,z,x+1,z+1)),kind)
+# Retirar solo caras del corredor. Las partes exteriores mantienen su material y DSM.
+region=sh.union_all([box(half,-7,end,31),exitPad,verge])
+for key,kind in [('suelo','resto'),('sendero','acceso'),('franja','guia'),('parque','cesped')]:
+    part=soil if key=='suelo' else paving['meshes'][key]
+    skip[key]=[]
+    coords=(np.array(part['vertices'])-anchor)@frame.T
+    for j,t in enumerate(np.array(part['indices']).reshape(-1,3)):
+        tri=Polygon(coords[t])
+        if not tri.intersects(region):continue
+        skip[key].append(j)
+        emit(tri.difference(region),kind,True)
+        if key=='suelo':gridcut(tri.intersection(sand),'cala')
+# Guiar el giro por dentro del retranqueo del muro.
+turn=[(half,-2.3),(4,-2.3),(5.5,-1.95),(6.6,-1.22),(7.35,-.38),
+      (7.92,.67),(8.4,1.47),(9,2.12),(9.8,2.47)]
+guide=LineString([*turn,*[parallel(r,width/2) for r in stations[4:]]]).buffer(.18,cap_style='flat')
+emit(top.difference(guide),'paseo')
+emit(guide.intersection(top),'guia')
+gridcut(garden,'cesped')
+gridcut(verge,'cesped')
+gridcut(entry.difference(guide),'acceso')
+gridcut(entry.intersection(guide),'guia')
+gridcut(exitPad,'acceso')
+benches=[]
+for r in [30,44,56]:
+    pos=parallel(r,width-.68)
+    normal=curve(r)[1]@frame
+    benches.append(dict(xz=world(*pos),rumbo_deg=math.degrees(math.atan2(*normal))%360))
 for out in result.values():
     pts,indices=np.unique(out['vertices'],axis=0,return_inverse=True)
     out.update(vertices=pts.tolist(),indices=indices.flatten().tolist())
 # Perímetro elevado con retranqueo rectangular junto al arranque.
-edge=[(1.5,mouthZ),(7,mouthZ),(7,1.25),(7,3.25),(7,4.85)]+[(x,wallZ) for x in range(7,68)]
-result.update(skip=skip,edge=[[*world(x,z),grade(x,z)] for x,z in edge],
-    shore=[world(1.5,mouthZ),world(7,mouthZ),world(7,nearWater(7))])
+edge=[(half,mouthZ),(7,mouthZ),(7,1.25),(7,3.25),(7,4.85)]+wall
+result.update(benches=benches,flat=flat,skip=skip,edge=[[*world(x,z),grade(x,z)] for x,z in edge],
+    link=world(*link),shore=[world(half,mouthZ),world(7,mouthZ),world(7,nearWater(7))])
 (root/'ensenada.json').write_text(json.dumps(result,separators=(',',':')),encoding='utf8')

@@ -81,6 +81,6 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   addPaving(data.paving,s,mesh,finish)
   waterfront(scene,s,finish)
   const variant=typeof location!=='undefined' && new URLSearchParams(location.search).get('referencia')==='214048'
-  promenadeRail(scene,s,data.paving.baranda as [number,number][],variant)
+  promenadeRail(scene,s,[...data.paving.baranda.slice(0,-1),bay.link] as [number,number][],variant)
   return land
 }

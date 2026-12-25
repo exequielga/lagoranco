@@ -1,3 +1,4 @@
+import profile from '../runtime/gradas.json'
 import { settings } from '../src/player/config'
 import { expect, test } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
@@ -50,6 +51,16 @@ test.each([false,true])('balneario, gradas y acceso al muelle, tercera persona %
       }
       expect(Math.hypot(p.x-x,p.z-z),[x,z,p.x,p.z].join(',')).toBeLessThan(.01)
     }
+    for(const x of [662,683,700,724,755,774]){
+      const z=profile[(x-657)*2]!
+      for(const edge of [z,z+.86]){
+        const drop=floor(x,edge-.005)!-floor(x,edge+.005)!
+        expect(drop).toBeGreaterThan(.07)
+        expect(drop).toBeLessThan(settings.step)
+      }
+    }
+    for(const x of [674,705,718])expect(floor(x,profile[(x-657)*2]!+.42)).toBeUndefined()
+    expect(floor(713.36,420.58)).toBeUndefined()
     expect(floor(678,412.7)).toBeUndefined()
     expect(floor(700,445)).toBeUndefined()
     for(const x of [690,720,800,850]){
