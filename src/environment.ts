@@ -102,13 +102,13 @@ void main(){
   float shine=max(dot(reflected,sun),0.);
   color+=vec3(1.,.87,.62)*(.18*pow(shine,36.)+2.1*pow(shine,620.));
   float fade=max(smoothstep(75.,218.,range),1.-smoothstep(0.,47.,min(p.x-limits.x,limits.y-p.z)));
-  color=mix(color,horizon(max(0.,view.y)),fade);
+  color=mix(color,mix(vec3(.12,.32,.47),vec3(.65,.78,.89),1.-exp(-range*.00011)),fade);
   gl_FragColor=vec4(color,mix(.78,1.,smoothstep(0.,3.5,dist)));
 }`
 
 export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,west:number,north:number,query:string){
   const {sun,tier,resolution}=atmosphereSettings(query)
-  const dome=CreateBox('Atmosfera',{size:1400},scene)
+  const dome=CreateBox('Atmosfera',{size:80000},scene)
   dome.infiniteDistance=true
   dome.isPickable=false
   function shader(name:string,body:string,blend=false){
@@ -127,6 +127,7 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
       if(dir.y<0.)c=horizon(-dir.y);
       gl_FragColor=vec4(c,1.);
     }`)
+  skyMat.disableDepthWrite=true
   dome.material=skyMat
   const lakeMat=shader('Lago',shore+water.replace('DISTANCES',distances),true)
   lakeMat.setVector2('limits',new Vector2(west,north))
@@ -162,7 +163,7 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
     reflection.clearColor=new Color4(0,0,0,0)
     reflection.renderList=scene.meshes.filter(m=>m!==lake&&m!==dome&&m.isVisible&&m.getTotalVertices()>0&&
       (tier===2||!m.name.startsWith('P05:')||m.name==='P05:playa'))
-    // En medio, conservar el reflejo estático hasta que cambie la cámara.
+    // En medio, conservar el reflejo estÃ¡tico hasta que cambie la cÃ¡mara.
     if(tier===1){
       let frame=0,last=''
       scene.onBeforeRenderObservable.add(()=>{

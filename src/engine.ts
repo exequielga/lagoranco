@@ -1,3 +1,4 @@
+import {region} from './region'
 import {sculpture} from './sculpture'
 import {installFair} from './fair'
 import {installPatio} from './patio'
@@ -46,6 +47,8 @@ export function start(canvas: HTMLCanvasElement) {
     world.scene.clearColor.set(0,0,0,0)
     const model = surface(sector)
     landscape(world.scene,sector,model)
+    await region(world.scene,model,request.signal)
+    if(request.signal.aborted)return
     await installPier(world.scene,request.signal)
     if(request.signal.aborted)return
     await vegetation(world.scene,model,request.signal)

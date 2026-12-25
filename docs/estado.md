@@ -224,3 +224,21 @@ Edge local, typecheck, 29 pruebas y build satisfactorios. Se excluyó la copia .
 [Vista hacia los muelles](p08a2-paseoFoto.png) en Edge, ?vista=paseoFoto. Foto privada 110958 del 24/12/2026 usada solo como referencia. Encuadre aproximado sin calibración. Pavimento hasta la defensa, curva y conexión sobre el eje hacia el patio, tres cruces con nueve remates táctiles y seis bancas con apoyos de piedra. Posiciones y anchos estimados con 110958 y 214027. Materiales propios. Se conserva el verde interior y la posición relativa de los dos muelles, la plataforma y el sauce. El pequeño se proyecta menos a la izquierda que en la foto. Persiste la incertidumbre de P08H. Sin DEM lejano ni evidencia para identificar otros objetos del fondo.
 
 Regeneración local P05, P08C, P08G, P08E y P08H. Verificado apoyo de las bancas, typecheck, 29 pruebas del proyecto en Vitest (excluida copia .g01-check), recorrido en ambas perspectivas y build.
+
+## P10 · Jugabilidad e interfaz
+
+[Inicio](p10-inicio.png) y [recorrido](p10-recorrido.png). Marcha 3,5 m/s y carrera 7 m/s. Inercia, giros, seguimiento, pausa y diagnóstico independiente. Edge sin ventana verificó desplazamiento, cambio de cámara y menús con arrastre al denegarse Pointer Lock. El límite de revisión automática impidió repetir P10 tras el ajuste final de cabeza y tobillos. Las 32 pruebas posteriores pasan.
+
+## P09B · Paisaje parcial
+
+scripts/p09b.py recibe la carpeta privada Lago_Ranco_3D. LR-01, Copernicus GLO-30 DSM (DLR/Airbus) y © OpenStreetMap contributors, ODbL, relación 109651. Revisar créditos y licencia antes de publicar. Derivado local entorno.bin de 885.928 bytes. EPSG:32718, origen P03, agua provisional P04 a 62,5 m. Sector visual excluido, sin colisiones. Lago exterior con 10.435 triángulos, 36 huecos interiores. Relieve de 33.956 triángulos con muestreo bilineal y niveles espaciales 30/90/270 m a 1,35 y 5,4 km del centro. Tono topográfico neutro con luz solar y bruma azul, sin clasificación de roca, vegetación o nieve.
+
+622.080 muestras válidas de 52 a 1.049,38 m. El DEM llega a 40,21986° S y 72,36014° O. Cubre 168,01 de 431,30 km² del agua y contiene 11 anillos interiores completos. Faltan norte, este y horizonte. Solicitar GLO-30 ampliado, sugerencia 72,70–72,00° O y 40,50–40,00° S. En [muelle principal](p09b-tablero.png) y [muelle pequeño](p09b-chicoPie.png) faltan las cumbres de 110037 y 110548. Desde [balneario](p09b-balneario.png) se ve la loma baja tras el muelle como en 110359. Encuadres aproximados.
+
+Edge SwiftShader a 1223 × 695, calidad media, 12 fotogramas por vista tras 9 s de carga. Respectivamente 2,75 / 2,51 / 1,83 FPS, sin medición de GPU física. Typecheck, 32 pruebas del proyecto y build correctos. Aviso de tamaño de fragmentos de Vite.
+
+## P09B.1 · DEM ampliado
+
+scripts/p09b.py recibe la carpeta privada Lago_Ranco_3D y la ruta de lago_ranco_entorno_ampliado_glo30.tif. SHA-256 y fuentes en registro-evidencias.md. El DSM cubre los 431,30 km² del agua y sus 36 anillos interiores. Diferencia máxima de 0 m en 622.080 muestras comunes. EPSG:32718 con origen P03, sin cambios al área jugable. LOD espaciales a 30/90/270 m, sin colisiones. Cierre vertical visual hasta la cota provisional 62,5 m. 136.310 triángulos terrestres y de cierre, 10.435 de agua. Simplificación de cumbres (máximo regional 1.786,08 m, muestreado 1.744,71 m). No se extrapola fuera del DEM.
+
+Edge SwiftShader en calidad media a 1223 × 695, 12 cuadros por vista. [Principal](p09b1-tablero.png) 2,34 FPS, [pequeño](p09b1-chicoPie.png) 2,29 FPS y [noreste desde el principal](p09b1-cordillera.png) 3,91 FPS. Ribera occidental baja y crestas escalonadas hacia el noreste. Sin medición GPU física. Typecheck, 32 pruebas y build correctos. dist incluye entorno.bin de 2.780.848 bytes y avisos de atribución.

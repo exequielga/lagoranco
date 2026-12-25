@@ -48,6 +48,7 @@ export const pierViews:Record<string,[number[],number[],number]>={
   paseo:[[671,6.7,407],[644,2.5,415],.78],
   playa:[[672,5,437],[649,1.8,430],.78],
   entrada:[[661.4,5.36,411],[630,2.6,416],.85],
+  cordillera:[[622.5,4.62,422.1],[699,6.25,486],.38],
   tablero:[[622.5,4.62,422.1],[593,2.5,432],1.03],
   balneario:[[687,3.4,437.2],[610,2.8,427.3],.31],
   pasarela:[[587,4.72,423.2],[608,3.2,430],1.02]
@@ -73,7 +74,7 @@ export function controls(orbit:ArcRotateCamera,canvas:HTMLCanvasElement,data:Sec
   orbit.lowerBetaLimit=.01
   orbit.wheelDeltaPercentage=.055
   orbit.panningSensibility=0
-  for(const cam of [orbit,free]) {cam.minZ=.25;cam.maxZ=3000}
+  for(const cam of [orbit,free]) {cam.minZ=.25;cam.maxZ=75000}
   function activate(mode:string) {
     const previous=scene.activeCamera!
     previous.detachControl()

@@ -12,7 +12,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   const camera=new FreeCamera('peatón',walker.position.clone(),scene)
   camera.inputs.clear()
   camera.minZ=.05
-  camera.maxZ=3000
+  camera.maxZ=75000
   const keys=new Set<string>()
   const resume=document.querySelector<HTMLButtonElement>('#resume')!
   const readout=document.querySelector<HTMLElement>('#location')!

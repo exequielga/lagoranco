@@ -189,3 +189,7 @@ WGS84 −40,3192017 / −72,4757427 corresponde a X 484,296 y Z 260,528 en el ma
 | [073929](../datos/referencias/feria/073929.png) 6CE31C8972CB6365 | Sendero central con grava a ambos lados, dos árboles pequeños y portón opuesto. |
 
 Sin cronología confirmada de las fotos. Rótulo simplificado con letras vectoriales propias. Materiales PBR locales reutilizados de P08C y grava procedural. Sin fotos ni logotipos incorporados en dist.
+
+## P09B.1 · Relieve regional
+
+GeoTIFF privado lago_ranco_entorno_ampliado_glo30.tif y ficha homónima _fuentes.md aportados por el usuario. SHA-256 verificado cc5b49c8e1e27da593926f210ce21b7ab907b301e248acf25e9ea6e7c3d2b086. [Copernicus DEM GLO-30 Public 2021](https://doi.org/10.5270/ESA-c5d3d65), distribución AWS, teselas S41 W073 y W072, acceso declarado 24/12/2026. DSM EPSG:4326, metros EGM2008. [Licencia COPDEM-30](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf). Contorno de agua LR-01, relación OSM 109651, © OpenStreetMap contributors, ODbL 1.0. [Atribuciones y avisos](../runtime/atribucion-relieve.txt) incluidos en la compilación. Los tonos de vegetación y roca interpretan pendiente e iluminación. Sin inventario de coberturas ni nieve inferida.
