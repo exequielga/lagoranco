@@ -40,8 +40,8 @@ export function patioContacts(scene:Scene){
     const top=grade(u,v)
     if(v< -5.1){
       if(u>=-2.4&&u<=0)return Math.max(ground,top+.005+(v+5.1)*.18)
-      // Envolvente continua de las dos huellas para evitar vibraciones.
-      if(u>0&&u<=1.6&&v>=-5.82)return Math.max(ground,top+(v+5.1)*.47)
+      // Envolvente continua de las cuatro huellas para evitar vibraciones.
+      if(u>0&&u<=1.6&&v>=-6.54)return Math.max(ground,top+(v+5.1)*.47)
       return ground
     }
     if(boxes.some(blocked=>blocked(u,v)))return undefined

@@ -72,6 +72,19 @@ function paint(scene:Scene){
     const l=12+random()*51
     for(let j=0;j<12;j++)rect('#5348350c',x+random()*6,0,1+random()*3,l*random())
   }
+  for(let x=2050;x<2500;x+=64){
+    rect('#352f2866',x,0,1.3,128)
+    rect('#faf0df66',x+1.3,0,1,128)
+    for(let i=0;i<6;i++){
+      const u=x+random()*55
+      const streak=c.createLinearGradient(0,0,0,105)
+      streak.addColorStop(0,'#4a392a45')
+      streak.addColorStop(1,'#4a392a00')
+      c.fillStyle=streak
+      c.fillRect(u,0,random()*6,105)
+    }
+  }
+  for(let x=0;x<2500;x++)rect('#44512339',x,106+4*Math.sin(x*.12)+7*random(),1,24)
   const wet=c.createLinearGradient(0,79,0,128)
   wet.addColorStop(0,'#29271600');wet.addColorStop(1,'#292716be')
   c.fillStyle=wet;c.fillRect(0,79,2500,49)

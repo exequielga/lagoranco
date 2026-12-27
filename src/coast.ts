@@ -12,7 +12,7 @@ import type {Surface} from './surface'
 
 const palette={
   azul:[89,112,162], calzada:[130,131,129], estacionamiento:[146,147,142], pintura:[239,236,219], acera:[168,165,154],
-  hormigon:[161,158,151], sendero:[135,132,126], franja:[226,145,139], alerta:[247,218,124], solera:[151,147,132], madera:[153,127,99],
+  hormigon:[161,158,151], sendero:[98,99,101], franja:[226,145,139], alerta:[247,218,124], solera:[151,147,132], madera:[153,127,99],
   rojizo:[154,81,66], playa:[91,90,94], suelo:[143,130,98], parque:[88,120,54], roca:[125,123,121]
 }
 type Kind=keyof typeof palette
@@ -74,6 +74,12 @@ function material(scene:Scene,key:Kind){
     }else if(key==='franja'){
       relief*=.32
       if(x%22<2 || (y+32*(Math.floor(x/22)%2))%64<2){relief=-.5;tint-=.22}
+    }else if(key==='calzada'||key==='acera'){
+      const joint=Math.min(x,y,n-x,n-y)
+      tint+=grain*.28+b*.14+c*.18
+      relief*=.45
+      if(joint<2){relief=-.68;tint-=.35+random()*.12}
+      else if(joint<5)tint-=random()*.13
     }else if(key==='hormigon'||key==='rojizo'){
       relief*=.45
       if(!x||!y){relief=-.45;tint-=.24}
@@ -178,7 +184,7 @@ export function coastFinish(scene:Scene,s:Surface){
   return (mesh:Mesh,id:string,positions:number[])=>{
     const key=id as Kind
     const uv:number[]=[],colors:number[]=[]
-    const period=key==='parque'?6.7:key==='playa'?2.35:key==='sendero'?1.32:key==='alerta'?.428:key==='franja'?1.12:key==='suelo'?9:3
+    const period=key==='parque'?6.7:key==='playa'?2.35:key==='sendero'?1.32:key==='alerta'?.428:key==='franja'?1.12:key==='calzada'?3.5:key==='acera'?1.45:key==='suelo'?9:3
     for(let i=0;i<positions.length;i+=3){
       const a=positions[i]!,b=positions[i+2]!
       if(key==='franja'||key==='alerta'){

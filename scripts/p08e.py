@@ -138,9 +138,12 @@ def surface(p):
     i,j=int(u),int(v)
     a,b,c,d=grid[j:j+2,i:i+2,1].flatten()-62.5
     u-=i;v-=j
-    return a*(1-u-v)+b*u+c*v if u+v<=1 else d*(u+v-1)+c*(1-u)+b*(1-v)
-level=surface(anchor)
-assert 1<level<3
+    y=a*(1-u-v)+b*u+c*v if u+v<=1 else d*(u+v-1)+c*(1-u)+b*(1-v)
+    dx,dz=p[0]-502.8175,p[1]-304.3189
+    along=dx*.85005+dz*.5267
+    inset=dx*.5267-dz*.85005
+    return y+(level-y)*max(0,min(1,(along+9)/8,(112-along)/6,(17-inset)/9,(inset+15)/7))
+level=read('muelle.json')['benchY']
 # Cada tablón se corta por las caras de contacto existentes.
 wood=paving['meshes']['madera']['vertices']
 seam={tuple(q) for q in wood if tuple(q) in map(tuple,part['vertices'])}
@@ -152,7 +155,7 @@ joint=(np.array(sorted(seam))-anchor)@frame.T
 joint=joint[joint[:,0].argsort()]
 joint[[0,-1]]*=half/abs(joint[[0,-1],0:1])
 local=np.array([*joint,[-half,1.1],[half,1.1],[-half,length],[half,length]])
-ys=np.array([surface(world(*q))-level for q in joint]+[0.]*4)
+ys=np.zeros(len(local))
 tris=np.array([[0,1,3],[1,2,4],[1,4,3],[3,4,5],[4,6,5]])
 outline=union_all([Polygon(local[t]) for t in tris])
 def deck(x,z,dy=0):
@@ -172,7 +175,7 @@ for j in range(n):
         ring=list(poly.exterior.coords)[:-1]
         top=[deck(x,z) for x,z in ring]
         face('Liston',top,[0,0,1],[((j%12+.06+.88*(z-start)/step)/12,x/3+.17*j) for x,z in ring])
-    cut=orient_polygons(outline.intersection(slab))
+    cut=orient_polygons(outline.intersection(slab).simplify(1e-8))
     ring=list(cut.exterior.coords)[:-1]
     face('Liston',[deck(x,z,-.07) for x,z in ring],[0,0,-1])
     for (x,z),(u,v) in zip(ring,ring[1:]+ring[:1]):
@@ -286,7 +289,7 @@ entry=Polygon([(half,-7),(start,-7),(start,mouthZ),(half,mouthZ)])
 exitPad=box(end,-7,70,wallZ)
 def grade(x,z):
     y=surface(world(x,z))
-    blend=min(1.,max(0.,(x-half)/(start-half)),max(0.,(70-x)/3),max(0.,(z+7)/4))
+    blend=min(1.,max(0.,(70-x)/3),max(0.,(z+7)/4))
     return float(y+(flat-y)*blend)
 result={k:dict(vertices=[],indices=[]) for k in ['paseo','cala','resto','cesped','guia','acceso']}
 skip={}
@@ -326,6 +329,7 @@ for key,kind in [('suelo','resto'),('sendero','acceso'),('franja','guia'),('parq
 turn=[(half,-2.3),(4,-2.3),(5.5,-1.95),(6.6,-1.22),(7.35,-.38),
       (7.92,.67),(8.4,1.47),(9,2.12),(9.8,2.47)]
 guide=LineString([*turn,*[parallel(r,width/2) for r in stations[4:]]]).buffer(.18,cap_style='flat')
+guide=guide.union(union_all([LineString([parallel(r,.55),parallel(r,width-.42)]).buffer(.08,cap_style='flat') for r in [13,21,30,37,44,50,56,63]]))
 emit(top.difference(guide),'paseo')
 emit(guide.intersection(top),'guia')
 gridcut(garden,'cesped')

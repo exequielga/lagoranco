@@ -13,7 +13,7 @@ type Factory = (name:string,positions:number[],indices:number[],body?:string)=>M
 export function addPaving(paving:Sector['paving'],s:Surface,mesh:Factory,finish:ReturnType<typeof coastFinish>){
   // Capas enrasadas sobre las mismas caras transitables de P05.
   for(const [key,part] of Object.entries(road.layers)){
-    const positions=part.vertices.flatMap(([x,z])=>[x!,beachHeight(s,x!,z!)+(key==='solera'?.055:.018),z!])
+    const positions=part.vertices.flatMap(([x,z])=>[x!,beachHeight(s,x!,z!)+(key==='solera'?.188:.018),z!])
     const indices=part.indices.slice()
     if(key==='solera'){
       // Cerrar las caras laterales solo en las aristas libres.
@@ -22,7 +22,7 @@ export function addPaving(paving:Sector['paving'],s:Surface,mesh:Factory,finish:
         const a=indices[i]!,b=indices[i-i%3+(i+1)%3]!
         if(!edges.delete(b*n+a))edges.add(a*n+b)
       }
-      positions.push(...positions.map((v,i)=>i%3===1?v-.064:v))
+      positions.push(...positions.map((v,i)=>i%3===1?v-.198:v))
       for(const edge of edges){
         const a=Math.floor(edge/n),b=edge%n
         indices.push(a,b,a+n,a+n,b,b+n)
@@ -30,6 +30,11 @@ export function addPaving(paving:Sector['paving'],s:Surface,mesh:Factory,finish:
     }
     const strip=mesh('P08H:'+key,positions,indices)
     finish(strip,key,positions)
+    if(key==='calzada'||key==='acera'){
+      const tile=key==='calzada'?3.5:1.45
+      strip.setVerticesData('uv',road.layers[key].uv.flatMap(([u,v])=>[u!/tile,v!/tile]))
+    }
+    if(key==='solera')strip.metadata={curbs:road.curbLines}
     strip.receiveShadows=true
     strip.isPickable=false
     strip.freezeWorldMatrix()

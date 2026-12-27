@@ -348,3 +348,11 @@ Decodificación verificada, 44 pruebas y build correctos. Pendiente escucha en j
 Mezcla inicial en porcentajes. General 84, música 80, ambiente 100, personaje 72, efectos 80 e interfaz 65. Respeta preferencias previas. Restauración persistente, silencio por canal y controles táctiles. Compresor de salida y reducción gradual de música durante cantos. Una voz de oleaje por proximidad, liberación de buffers ambientales, pasos diferidos hasta movimiento y respiración del personaje activo. Pausa con rampas cortas y descarte de acciones transitorias.
 
 47 pruebas automatizadas, incluida simulación de foco, visibilidad, pausa, reanudación y persistencia. Typecheck y build correctos. Sin medición comparativa de FPS ni escucha en dispositivos físicos.
+
+## Ex Estación FFCC
+Estación y bodega independientes sobre huellas P03 de 308 y 659 m². Cubiertas a cuatro aguas, vanos, andén, carpinterías, explanada, ripio, postes y cerco. PBR procedural, sombras, colisiones y detalles por distancia y calidad. Se mantienen las copas de P08H. Estimaciones en registro de evidencias. 48 pruebas correctas, incluidos contactos y paso entre edificios, typecheck y build correctos. Pendiente revisión visual en navegador.
+
+## Ajuste de costanera y muelles
+Paseo, barandas, cruces y muelle chico unidos en cota visual local 3,02 m, independiente del DSM original. La prueba de unión compara el tablero con el paseo construido. Muro con manchas y juntas. Pasarela final rectangular de 3,30 m estimados con resto inclinado no transitable separado por agua. Base del patio elevada 21 cm, mampostería reutilizada y cuatro peldaños. Viña del Mar con juntas curvilíneas, soleras de 17 cm, cruce rebajado, estacionamiento y equipamiento junto a la feria. Estimaciones en registro de evidencias.
+
+48 pruebas, typecheck y build correctos. Revisión visual en Chrome en calidad baja a nivel peatonal y aéreo. Capturas locales en datos/revision, fuera de dist. Sin medición en móvil físico.

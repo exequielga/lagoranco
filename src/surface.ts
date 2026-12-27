@@ -43,6 +43,14 @@ export function surface({dem, water, manifest}: Pick<Sector, 'dem'|'water'|'mani
     return f+g<=1 ? h(0)*(1-f-g)+h(1)*f+h(cols)*g :
       h(cols+1)*(f+g-1)+h(cols)*(1-f)+h(1)*(1-g)
   }
+  function promenade(x:number,z:number){
+    const original=height(x,z)
+    // Cota común de los tableros en el corredor de la baranda P05.
+    const along=(x-502.8175)*.85005+(z-304.3189)*.5267
+    const inset=(x-502.8175)*.5267-(z-304.3189)*.85005
+    const weight=Math.max(0,Math.min(1,(along+9)/8,(112-along)/6,(17-inset)/9,(inset+15)/7))
+    return original+(3.02-original)*weight
+  }
   // Cortar líneas en las aristas y diagonales del DSM sin cambiar sus muestras.
   function split(line:Point[]) {
     if(!line.length)return [] as Point[]
@@ -59,6 +67,6 @@ export function surface({dem, water, manifest}: Pick<Sector, 'dem'|'water'|'mani
     points.push(line.at(-1)!)
     return points
   }
-  return {coast,west,south,east,north,inside,height,level,positions,split,samples}
+  return {coast,west,south,east,north,inside,height,promenade,level,positions,split,samples}
 }
 export type Surface = ReturnType<typeof surface>

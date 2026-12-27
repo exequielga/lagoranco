@@ -157,6 +157,7 @@ material('Tablas',[1,1,1],tex=2)
 material('Rojo',[.33,.046,.028],.79,.24)
 material('Negro',[.023,.031,.043],.76,.32)
 material('Blanco',[.94,.96,.98],.7,.14)
+material('Hierba',[.55,.43,.19],tex=1)
 material('Canto',[.25,.24,.22],tex=1)
 batches={k:[[],[],[],[]] for k in mats}
 def face(mat,pts,normal,uv=None):
@@ -237,8 +238,8 @@ deck=box(0,-half,L,half)
 for s in range(6):
     for j in range(6):
         slab(box(s,-half+1.3*j,s+1,-half+1.3*(j+1)),'Losas',.34)
-landing=Polygon([end+i*along+j*across for i,j in [(-2,-2.5),(2,-2.5),(2,2.5),(-2,2.5)]])
-wood=union_all([box(L,-half,L+3.4,half),LineString([turn,end]).buffer(1.65,cap_style='flat'),landing]).difference(deck)
+tip=turn+18.5*along
+wood=union_all([box(L,-half,L+3.4,half),LineString([turn,tip]).buffer(1.65,cap_style='flat')]).difference(deck)
 # Compartir exactamente los vértices de borde entre tableros y acceso.
 joint=sorted({u for s,u in wood.exterior.coords if s==L} | {-half,half})
 central=Polygon([(6,-half),(8,-half),(19,-half)]+[(L,u) for u in joint]+
@@ -352,9 +353,25 @@ for j in [-1,1]:
     beam('Negro',(L,3.45*j,height-.28),(L+3.3,3.45*j,height-.28),.15)
 for t in np.linspace(3.8,18.2,6):
     q=turn+t*along
-    w=2.45 if t>15 else 1.63
+    w=1.63
     beam('Negro',(*(q-across*w),height-.25),(*(q+across*w),height-.25),.13)
 for s in (L+.25,L+3.08):beam('Negro',(s,-3.75,height-.31),(s,3.75,height-.31),.16)
+
+# 163408. Ruina no transitable a estribor del eje B-C, sin unir al tablero.
+rng=np.random.default_rng(163408)
+def ruin(t,u,h):
+    return (*(turn+t*along+u*across),h-.26*(u-3.2)-.022*(t-6)+max(0,min(1,h/2))*.88)
+for j in range(6):
+    a=6+j*2.05;b=a+2.04
+    for u,v,h in [(3.15,3.57,2.56),(3.57,5.1,2.19),(5.1,5.48,2.53)]:
+        for low,high,mat in [(-.32,1.15,'Humedad'),(1.15,h,'Hormigon')]:
+            for i,k in [((a,u),(b,u)),((b,u),(b,v)),((b,v),(a,v)),((a,v),(a,u))]:
+                face(mat,[ruin(*i,low),ruin(*k,low),ruin(*k,high),ruin(*i,high)],[*across,0])
+        face('Hormigon',[ruin(a,u,h),ruin(b,u,h),ruin(b,v,h),ruin(a,v,h)],[0,0,1])
+    for k in range(18):
+        t=rng.uniform(a,b);u=rng.uniform(3.6,5.06)
+        for i in range(6):
+            face('Hierba',[ruin(t-.045,u,2.18),ruin(t+.045,u,2.18),ruin(t+rng.uniform(-.16,.16),u+rng.uniform(-.16,.16),rng.uniform(2.4,2.8))],[0,0,1])
 
 # Mástiles blancos, cruceta superior, brazo interior y cabeza plana.
 for s,side in lights:

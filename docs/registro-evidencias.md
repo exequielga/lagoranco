@@ -193,3 +193,9 @@ Sin cronología confirmada de las fotos. Rótulo simplificado con letras vectori
 ## P09B.1 · Relieve regional
 
 GeoTIFF privado lago_ranco_entorno_ampliado_glo30.tif y ficha homónima _fuentes.md aportados por el usuario. SHA-256 verificado cc5b49c8e1e27da593926f210ce21b7ab907b301e248acf25e9ea6e7c3d2b086. [Copernicus DEM GLO-30 Public 2021](https://doi.org/10.5270/ESA-c5d3d65), distribución AWS, teselas S41 W073 y W072, acceso declarado 24/12/2026. DSM EPSG:4326, metros EGM2008. [Licencia COPDEM-30](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf). Contorno de agua LR-01, relación OSM 109651, © OpenStreetMap contributors, ODbL 1.0. [Atribuciones y avisos](../runtime/atribucion-relieve.txt) incluidos en la compilación. Los tonos de vegetación y roca interpretan pendiente e iluminación. Sin inventario de coberturas ni nieve inferida.
+
+## Ex Estación FFCC
+P03, OSM 184516333 y 184516331 (Overture, ODbL), ejes paralelos al trazado ferroviario 24819145. Asignación por tamaño y posición respecto de Viña del Mar y aérea 173037 de P08H. Fotos aportadas 162151 y 162102 para testero, aleros, explanada y cerco. 162123 para puertas, tablazón y ménsulas. Solo referencia visual, sin redistribuir. Alturas, vanos, desgaste, límites de pasto, postes y ramales interiores aproximados. Sin verificación de fachadas ocultas.
+
+## Ajuste de costanera y muelles · 27/12
+Referencias del usuario, solo observación. 163442 para pavimento y orientación de bancas, 163317 para muro y humedad, 163408 y 163119 para pasarela y resto inclinado, 163149 para mampostería y 163020 para vialidad y equipamiento. Aérea 173037 registrada en P08H. P03 identifica la continuidad vial como Acceso Muelle. Posición de la ruina, inclinación, vegetación, longitud del estacionamiento, árboles nuevos, señal sin texto y bicicletero son aproximaciones. La atribución al terremoto procede del usuario.

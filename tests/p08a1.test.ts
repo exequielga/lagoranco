@@ -29,8 +29,10 @@ test.each([false,true])('paseo de borde, baranda y acceso al segundo muelle en t
     landscape(scene,data,s)
     furnitureContacts(scene,s)
     secondaryContacts(scene)
-    expect(s.height(spec.anchor[0]!,spec.anchor[1]!)).toBeCloseTo(spec.level,6)
+    expect(s.promenade(spec.anchor[0]!,spec.anchor[1]!)).toBeCloseTo(spec.level,6)
+    expect(spec.level).toBeCloseTo(bay.flat,6)
     const floor=groundIndex(scene,manifest.jugable.xz)
+    for(const [,,y] of spec.deck)expect(y).toBeCloseTo(spec.level,5)
     for(const segment of spec.segments){
       const [[x,z],[u,v]]=segment as [[number,number],[number,number]]
       expect(floor((x+u)/2,(z+v)/2)).toBeUndefined()

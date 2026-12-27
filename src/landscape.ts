@@ -13,6 +13,7 @@ import type { Surface } from './surface'
 import { addPaving } from './paving'
 
 export function landscape(scene:Scene, data:Sector, s:Surface) {
+  s={...s,height:s.promenade}
   // Máscara horizontal OSM. Se comparte entre tierra y agua para no superponer caras.
   const coast=[...s.coast.slice(0,4),...bay.shore as [number,number][],...s.coast.slice(6)]
   const edge = coast.slice(1).map(([x,z],i)=>{

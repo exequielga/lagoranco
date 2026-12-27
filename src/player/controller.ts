@@ -12,6 +12,24 @@ export function groundIndex(scene:Scene, bounds:number[]) {
   const cells = new Map<number,Ground[]>()
   const cell = (v:number) => Math.floor(v/10)
   const key = (i:number,j:number) => i*10000+j
+  // Envolvente de pisada sobre las soleras, con huecos en los pasos.
+  const curbCells=new Map<number,Array<(x:number,z:number)=>number>>()
+  const lines=scene.getMeshByName('P08H:solera')?.metadata?.curbs??[]
+  for(const line of lines)for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1], [u,v]=line[i]
+    const dx=u-x,dz=v-z,len=dx*dx+dz*dz
+    if(!len)continue
+    const lift=(a:number,b:number)=>{
+      const t=Math.min(1,Math.max(0,((a-x)*dx+(b-z)*dz)/len))
+      return .188*Math.min(1,Math.max(0,(.32-Math.hypot(a-x-t*dx,b-z-t*dz))/.21))
+    }
+    for(let a=cell(Math.min(x,u)-.32);a<=cell(Math.max(x,u)+.32);a++)
+      for(let b=cell(Math.min(z,v)-.32);b<=cell(Math.max(z,v)+.32);b++){
+        const id=key(a,b)
+        if(!curbCells.has(id))curbCells.set(id,[])
+        curbCells.get(id)!.push(lift)
+      }
+  }
   const rails=['P07:barandas','P08E:barandas','Costa:pasamanos','Costa:tubos','Costa:ensenada'].flatMap(name=>
     scene.getMeshByName(name)?.metadata?.segments ?? [])
   const barriers=rails.map(([[x,z],[u,v]]:[[number,number],[number,number]])=>{
@@ -62,7 +80,9 @@ export function groundIndex(scene:Scene, bounds:number[]) {
     for(const sample of cells.get(key(cell(x),cell(z))) ?? []){
       const y=sample(x,z)
       if(y!==undefined){
-        const h=patio?patio(x,z,y):y
+        let lift=0
+        for(const fn of curbCells.get(key(cell(x),cell(z)))??[])lift=Math.max(lift,fn(x,z))
+        const h=patio?patio(x,z,y+lift):y+lift
         return h===undefined||!fair?h:fair(x,z,h)
       }
     }

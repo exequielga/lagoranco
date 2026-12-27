@@ -19,7 +19,7 @@ import inventory from '../runtime/vegetacion.json'
 import url from '../runtime/vegetacion.glb?url&no-inline'
 
 const trees=[...inventory.arboles,...road.copas.map((xz,i)=>({
-  xz,id:'copa-vial-'+i,modelo:i===7?'colgante':'parque',escala:[1.14,1,.95,.91,1.15,.87,.93,1][i]!,radio_m:i===7?.46:.37
+  xz,id:'copa-vial-'+i,modelo:i===7?'colgante':'parque',escala:[1.14,1,.95,.91,1.15,.87,.93,1][i]??1.16,radio_m:i===7?.46:.37
 }))]
 
 export function trunks(scene:Scene,s:Surface){

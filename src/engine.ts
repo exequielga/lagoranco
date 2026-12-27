@@ -1,3 +1,4 @@
+import {railway} from './railway'
 import {mobile} from './player/touch'
 import {installAudio} from './audioMenu'
 import {surfaceDetail} from './coast'
@@ -77,6 +78,7 @@ export function start(canvas: HTMLCanvasElement) {
     if(request.signal.aborted)return
     await sculpture(world.scene,model,request.signal)
     if(request.signal.aborted)return
+    railway(world.scene,model,sector.buildings,atmosphereSettings(location.search).tier)
     surfaceDetail(world.scene,atmosphereSettings(location.search).tier)
     const inspect=controls(world.camera,canvas,sector,model)
     const walk=pedestrian(world.scene,canvas,sector.manifest.jugable.xz,request.signal)

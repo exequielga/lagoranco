@@ -48,8 +48,8 @@ def material(name,color,rough=.98,metal=0,tex=2):
 material("Hormigon",[.84,.78,.67],tex=0)
 material("Liston",[.71,.28,.19],tex=1)
 material("Marco",[.37,.145,.092],tex=1)
-material("Piedra",[.46,.48,.43],tex=0)
-material("Pizarra",[.29,.31,.3],tex=0)
+material("Piedra",[.98,.99,.89],tex=3)
+material("Pizarra",[.64,.68,.66],tex=3)
 material("Piso",[.96,.81,.58],tex=0)
 material("Acero",[.105,.095,.09],.58,.52)
 material("Zinc",[.54,.53,.49],.53,.45)
@@ -71,7 +71,7 @@ def face(mat,pts,normal,uv=None):
     normals.extend([n]*len(pts))
     if uv is None:
         keep=np.argsort(abs(n))[:2]
-        uv=poly[:,keep]/2.1
+        uv=poly[:,keep]/(1.22 if mat in ('Piedra','Pizarra') else 2.1)
     coords.extend(uv)
     for j in range(1,len(pts)-1):
         indices.extend([i,i+j+1,i+j] if reverse else [i,i+j,i+j+1])
@@ -169,18 +169,18 @@ for side in [-1,1]:
                 face('Piedra',[(side*x,z,-.71),(side*a,b,-.71),(side*a,b,0),(side*x,z,0)],[side,0,0])
             continue
         length=8.8
-        edge=5.1
+        edge=5.118
         def stone(a,h):
             return [a,edge*side,h] if front else [edge*side,a,h]
         prev=(-length,-length)
         for u in np.linspace(-length,length,round(length*5)+1)[1:]:
             nxt=(u,min(length,u+rng.uniform(-.083,.083))) if u<length else (length,length)
             a,b=prev;c,d=nxt
-            face(rng.choice(['Piedra','Pizarra']),[stone(a+.005,-.71),stone(c-.005,-.71),stone(d-.005,-.012),stone(b+.005,-.012)],[0,side,0] if front else [side,0,0])
+            face(rng.choice(['Piedra','Pizarra']),[stone(a+.009,-.91),stone(c-.009,-.91),stone(d-.009,-.025),stone(b+.009,-.025)],[0,side,0] if front else [side,0,0])
             prev=nxt
 # Escala corta y acceso en pendiente paralelo según 224229.
-for j in range(2):
-    box('Piedra',.8,-5.28-.36*j,-.43-.0565*j,1.6,.36,.47-.113*j)
+for j in range(4):
+    box('Piedra',.8,-5.28-.36*j,-.54-.0565*j,1.6,.36,.69-.113*j)
     box('Hormigon',.8,-5.28-.36*j,-.157-.113*j,1.6,.36,.088)
 # Acceso contiguo a la escala. El extremo inferior se empotra en el DSM.
 def ramp(x,z):return .005+(z+5.1)*.18
@@ -303,7 +303,7 @@ meta=json.dumps(doc,separators=(',',':'),allow_nan=False).encode()
 meta+=b' '*(-len(meta)%4)
 glb=struct.pack('<4sIIII',b'glTF',2,28+len(meta)+len(binary),len(meta),0x4e4f534a)+meta+struct.pack('<I4s',len(binary),b'BIN\0')+binary
 (root/'patio.glb').write_bytes(glb)
-spec=dict(id=record['id'],anchor=anchor.tolist(),yaw=az,level=5.4,slope=[-.068,.064],platform=[17.6,10.2],profile=profile,blocks=blocks,
+spec=dict(id=record['id'],anchor=anchor.tolist(),yaw=az,level=5.61,slope=[-.068,.064],platform=[17.6,10.2],profile=profile,blocks=blocks,
           source='P03, A confirmada y capturas 224229-224345, 214112. Dimensiones de obra estimadas.')
 (root/'patio.json').write_text(json.dumps(spec,indent=1),encoding='utf8')
 print(len(glb),len(blocks),len(doc['meshes']))

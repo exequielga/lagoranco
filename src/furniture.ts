@@ -1,3 +1,7 @@
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import {CreateTube} from '@babylonjs/core/Meshes/Builders/tubeBuilder'
+import {Vector3} from '@babylonjs/core/Maths/math.vector'
+import {groundIndex} from './player/controller'
 import bay from '../runtime/ensenada.json'
 import road from '../runtime/vialidad.json'
 import pier from '../runtime/muelle.json'
@@ -11,13 +15,14 @@ import url from '../runtime/mobiliario.glb?url&no-inline'
 import inventory from '../runtime/mobiliario.json'
 
 export function furnitureContacts(scene:Scene,s:Surface){
+  const contact=groundIndex(scene,[s.west,s.south,s.east,s.north])
   return inventory.instancias.map(source=>{
     const bench=bay.benches[['banca-5','banca-6','banca-7'].indexOf(source.id)]
     const item=bench?{...source,...bench}:source
     const [x,z]=item.xz as [number,number]
     const [width,depth,height]=item.modelo==='farol'?[.14,.14,3.05]:item.dimensiones_m as [number,number,number]
     const angle=item.rumbo_deg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle)
-    const y=bench?bay.flat:item.id==='banca-1'?pier.benchY:s.height(x,z)
+    const y=item.id==='banca-1'?pier.benchY:contact(x,z)??(bench?bay.flat:s.promenade(x,z))
     const body=CreateBox('P08C:'+item.id,{width,depth,height},scene)
     body.position.set(x,y+height/2,z)
     body.rotation.y=angle
@@ -38,9 +43,47 @@ export async function furniture(scene:Scene,s:Surface,signal:AbortSignal){
   const shadow=sun.getShadowGenerator() as ShadowGenerator | null
   const contacts=furnitureContacts(scene,s)
   const lamp=contacts.find(c=>c.item.modelo==='farol')!
+  // Foto 163020. Posiciones aproximadas sobre el borde interior de la vereda.
+  const steel=new PBRMaterial('Acero bicicletero',scene)
+  steel.metallic=.48;steel.roughness=.56
+  steel.albedoColor.set(.32,.37,.39)
+  function place(m:Mesh,x:number,z:number,w:number,d:number){
+    m.position.set(x,s.height(x,z),z)
+    m.rotation.y=-.59
+    m.receiveShadows=true
+    m.freezeWorldMatrix()
+    sun.includedOnlyMeshes.push(m)
+    shadow?.addShadowCaster(m,false)
+    const body=CreateBox('P08C:'+m.name,{width:w,depth:d,height:1},scene)
+    body.position.copyFrom(m.position);body.position.y+=.5
+    body.rotation.y=m.rotation.y
+    body.checkCollisions=true;body.isVisible=false
+    body.metadata={blocks:(a:number,b:number)=>Math.abs((a-x)*.831+(b-z)*.556)<w/2+.12&&Math.abs((b-z)*.831-(a-x)*.556)<d/2+.12}
+    body.freezeWorldMatrix()
+  }
+  const loops:Mesh[]=[]
+  for(let j=-2;j<=2;j++){
+    const path=Array.from({length:13},(_,i)=>new Vector3(j*.49,.83*Math.sin(i*Math.PI/12)-.1,.65*Math.cos(i*Math.PI/12)))
+    loops.push(CreateTube('Arco',{path,radius:.025,tessellation:8},scene))
+  }
+  for(const y of [.26,.6]){
+    const bar=CreateBox('Travesaño',{width:2,height:.05,depth:.05},scene)
+    bar.position.set(0,y,.65*Math.sqrt(1-((y+.1)/.83)**2))
+    loops.push(bar)
+  }
+  const rack=Mesh.MergeMeshes(loops,true)!
+  rack.name='Bicicletero';rack.material=steel
+  place(rack,505.5,254.6,2,1.3)
+  const sign=CreateBox('Señal',{width:.39,height:.53,depth:.04},scene)
+  sign.position.y=1.82
+  const pole=CreateBox('Poste',{width:.065,height:2.15,depth:.065},scene)
+  pole.position.y=1
+  const marker=Mesh.MergeMeshes([sign,pole],true)!
+  marker.name='Reverso señal';marker.material=steel
+  place(marker,503.6,253.6,.14,.14)
   road.faroles.forEach((xz,i)=>{
     const [x,z]=xz as [number,number]
-    contacts.push({...lamp,item:{...lamp.item,xz,id:'vial-'+i},x,z,y:s.height(x,z)})
+    contacts.push({...lamp,item:{...lamp.item,xz,id:'vial-'+i},x,z,y:s.promenade(x,z)})
   })
   for(const part of container.meshes){
     if(!(part instanceof Mesh)||!part.getTotalVertices())continue

@@ -31,11 +31,18 @@ def smooth(line):
 
 # Borde norte de la calzada. Empalmes a los ejes de P03.
 edge=smooth(path((319,778),(369,715),(419,663),(457,595),(503,541),(629,436),(708,371),(799,310),(891,249),(913,209),(1010,168),(1150,109),(1230,78),(1310,39)))
+# Acceso Muelle en P03 continúa Viña del Mar al oeste del registro aéreo.
+vias=read('muelle-costanera/trazados')['vias']
+axis=sh.line_merge(sh.union_all([sh.geometry.shape(r['geom']) for r in vias if r['id'] in ['1175111765','1175111766','125224314']]))
+west=substring(axis,axis.project(Point(484.53,227.61)),axis.project(Point(590.90,297.33))).offset_curve(3.5)
+edge=LineString([*west.coords,*edge.coords])
 def station(i,j):return edge.project(Point(world(i,j)))
 def stripe(segment,width):
     return segment.buffer(width,single_sided=True,join_style='mitre')
 def segment(p,q):return substring(edge,station(*p),station(*q))
 banks=[segment((413,669),(733,353)),segment((916,210),(1223,80))]
+fairbank=substring(edge,22,42)
+banks.append(fairbank)
 parking=sh.union_all([stripe(l,5) for l in banks])
 street=stripe(edge,-7)
 paint=[]
@@ -50,10 +57,10 @@ crossing=station(803,306)
 for d in np.arange(-2.4,2.5,.8):
     paint.append(stripe(substring(edge,crossing+d,crossing+d+.39),-6.9))
 curbs=[l.offset_curve(5) for l in banks]+[substring(edge,0,crossing-3).offset_curve(-7),substring(edge,crossing+3,edge.length).offset_curve(-7)]
-walk=sh.union_all([stripe(edge,5.95),
+walk=sh.union_all([stripe(edge,5.95),stripe(fairbank,7.1),
     path((640,226),(698,303)).buffer(1.8),
     path((779,254),(802,309)).buffer(2.2)])
-green=sh.union_all([area((322,523),(636,232),(701,303),(451,552),(389,622)),
+green=sh.union_all([stripe(substring(edge,22,53),14),area((322,523),(636,232),(701,303),(451,552),(389,622)),
     area((676,99),(830,65),(961,35),(1130,9),(1215,28),(884,178),(820,122),(689,144)),
     area((385,621),(355,699),(228,688),(311,525))])
 # Preserve the mapped paths where they traverse the lawn.
@@ -79,8 +86,14 @@ for key,poly in [('pintura',sh.union_all(paint)),('solera',sh.union_all([c.buffe
                  ('azul',blue),('estacionamiento',parking),('calzada',street),('acera',walk),('parque',green)]:
     layers[key]=triangulate(poly-covered)
     covered=covered.union(poly)
-out=dict(layers=layers,palmas=points((383,598),(441,515),(527,430),(608,354)),
-    faroles=points((324,664),(431,436),(583,319),(847,145),(894,169)),
-    copas=points((588,623),(648,569),(726,528),(798,495),(915,442),(1000,409),(700,305),(1000,25)))
+# Interrupción y rebaje en el cruce registrado.
+# Coordenadas curvilíneas para alinear las juntas con el eje de la calle.
+for key in ['calzada','acera']:
+    layer=layers[key]
+    layer['uv']=[[round(edge.project(Point(p)),4),round(edge.distance(Point(p)),4)] for p in layer['vertices']]
+out=dict(curbLines=[list(c.coords) for c in curbs],layers=layers,palmas=points((383,598),(441,515),(527,430),(608,354)),
+    faroles=[*[list(west.offset_curve(5.5).interpolate(t).coords[0]) for t in [16,43]],*points((324,664),(431,436),(583,319),(847,145),(894,169))],
+    copas=[*[list(west.offset_curve(8.1).interpolate(t).coords[0]) for t in [24,30,38,48]],*points((588,623),(648,569),(726,528),(798,495),(915,442),(1000,409),(700,305),(1000,25))])
+out['copas']=out['copas'][4:]+out['copas'][:4]
 with open('runtime/vialidad.json','w') as f:json.dump(out,f,separators=(',',':'))
 
