@@ -6,7 +6,8 @@ type Ground = (x:number,z:number) => number | undefined
 
 // El tablero P07 tiene prioridad sobre el DSM bajo su acceso.
 // Indexar sus caras una vez permite consultar el contacto vertical sin recorrer toda la escena.
-export function groundIndex(scene:Scene, bounds:number[]):Ground {
+export function groundIndex(scene:Scene, bounds:number[]) {
+  const surfaces=new Map<Ground,string>()
   const [west,south,east,north] = bounds as [number,number,number,number]
   const cells = new Map<number,Ground[]>()
   const cell = (v:number) => Math.floor(v/10)
@@ -43,6 +44,7 @@ export function groundIndex(scene:Scene, bounds:number[]):Ground {
         const n=((z-a.z)*u.x-(x-a.x)*u.z)/det
         if(m>=-1e-6 && n>=-1e-6 && m+n<=1.000001) return a.y+m*u.y+n*v.y
       }
+      surfaces.set(sample,mesh.name)
       for(let x=cell(Math.min(a.x,b.x,c.x));x<=cell(Math.max(a.x,b.x,c.x));x++){
         for(let z=cell(Math.min(a.z,b.z,c.z));z<=cell(Math.max(a.z,b.z,c.z));z++){
           const k=key(x,z)
@@ -54,7 +56,7 @@ export function groundIndex(scene:Scene, bounds:number[]):Ground {
   }
   const fair=scene.metadata?.fairFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
   const patio=scene.metadata?.patioFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
-  return (x,z)=>{
+  const floor:Ground=(x,z)=>{
     if(x<west || x>east || z<south || z>north) return
     if(barriers.some((blocked:(a:number,b:number)=>boolean)=>blocked(x,z)))return
     for(const sample of cells.get(key(cell(x),cell(z))) ?? []){
@@ -65,6 +67,11 @@ export function groundIndex(scene:Scene, bounds:number[]):Ground {
       }
     }
   }
+  return Object.assign(floor,{materialAt(x:number,z:number){
+    for(const sample of cells.get(key(cell(x),cell(z)))??[]){
+      if(sample(x,z)!==undefined)return surfaces.get(sample)
+    }
+  }})
 }
 
 

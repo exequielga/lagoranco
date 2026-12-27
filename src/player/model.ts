@@ -40,13 +40,15 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
     if(!node) throw Error('Falta '+name)
     return {node,ik:captured?leg(node):undefined,pivot:0,previous:undefined as Vector3|undefined,rest:node.position.clone(),lock:undefined as Vector3|undefined}
   })
-  const pose=poseSampler(assets.animationGroups,(feet[0]?.ik?.length??.87)/.87)
+  const legScale=(feet[0]?.ik?.length??.87)/.87
+  const pose=poseSampler(assets.animationGroups,legScale)
   let gait=new Gait()
   root.setEnabled(false)
   sun.setEnabled(false)
   let shown=false
   return {
-    assets,
+    assets,legScale,
+    get phase(){return gait.phase},
     dispose(){shadow.dispose();sun.dispose();assets.dispose();root.dispose()},
     show(visible:boolean){
       if(visible!==shown){

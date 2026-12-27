@@ -1,4 +1,5 @@
 import {mobile} from './player/touch'
+import {installAudio} from './audioMenu'
 import {surfaceDetail} from './coast'
 import {atmosphereSettings} from './environment'
 import {region} from './region'
@@ -56,6 +57,7 @@ export function start(canvas: HTMLCanvasElement) {
     fit()
     const world = createWorld(renderer)
     world.select(sector)
+    installAudio(world.scene,request.signal)
     world.scene.clearColor.set(0,0,0,0)
     const model = surface(sector)
     landscape(world.scene,sector,model)

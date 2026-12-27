@@ -46,11 +46,14 @@
 </div>
 <label>Calidad gráfica<select id="quality"><option value="bajo">Baja</option><option value="medio">Media</option><option value="alto">Alta</option></select></label>
 <button hidden id="applyQuality">Aplicar y reiniciar</button>
+<button id="soundOptions" aria-expanded="false" aria-controls="mixer">Audio</button>
+<div id="mixer" hidden></div>
+<small id="audioNotice" role="status" hidden></small>
 <button id="full">Pantalla completa</button>
 <button data-view="superficies">Diagnóstico</button>
 <button id="back">Volver</button>
 </div>
-<div id="credit">MakeHuman CC0 · Clips de “Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Rig y clips adaptados &middot; <a id="landCredits" target="_blank" rel="noopener">Cr&eacute;ditos del paisaje</a></div>
+<div id="credit">MakeHuman CC0 · Clips de “Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Rig y clips adaptados &middot; <a id="landCredits" target="_blank" rel="noopener">Cr&eacute;ditos del paisaje</a> · <a id="audioCredits" target="_blank" rel="noopener">Grabaciones y licencias</a></div>
 
 </section>
 <aside id="keys"><span><b id="look"></b>　 <kbd>WASD</kbd> Mover　 <kbd>Shift</kbd> Correr　 <kbd>C</kbd> Cámara　 <kbd>R</kbd> Volver　 <kbd>Esc</kbd> Pausa　 </span><kbd>H</kbd> Ayuda</aside>

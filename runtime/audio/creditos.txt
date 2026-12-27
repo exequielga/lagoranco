@@ -1,0 +1,37 @@
+Lago Ranco 3D · Ambiente sonoro
+
+Grabaciones de campo de otras localidades. Edición de Lago Ranco 3D con recortes, filtrado de graves, ajuste de niveles, conversión mono MP3 y fundidos solapados en las capas continuas. Las licencias indicadas se aplican a cada archivo editado por separado.
+
+oleaje.mp3 — Lake Waves 2.wav, Benboncan. Orilla de lago.
+https://freesound.org/people/Benboncan/sounds/67884/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+guijarros.mp3 — Tiny waves lapping #2.m4a, guyburns. Lago Pedder.
+https://freesound.org/people/guyburns/sounds/464799/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+follaje.mp3 — Leaves Rustling in Wind - Zoom H6.wav, lunchmoney. Point Pleasant Park, Halifax.
+https://freesound.org/people/lunchmoney/sounds/378725/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+chincol.mp3 — Canto de un Zonotrichia capensis, Santga. Montevideo, Uruguay.
+https://commons.wikimedia.org/wiki/File:Canto_de_un_Zonotrichia_capensis.ogg
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+queltehue.mp3 y queltehue2.mp3 — Vanellus Chilensis, Eurico Zimbres. Resende, Brasil.
+https://commons.wikimedia.org/wiki/File:Vanellus_Chilensis.ogg
+CC BY-SA 2.5 https://creativecommons.org/licenses/by-sa/2.5/
+
+
+P11B · Sonidos del jugador. Freesound. Recortes, filtro de graves, mezcla mono, nivel, fundidos, MP3 y variación de reproducción.
+wood — Freesound - wood_13a_sportshoes_walk.wav by sturmankin — sturmankin https://freesound.org/people/sturmankin/sounds/273366/ https://creativecommons.org/publicdomain/zero/1.0/
+cement — Freesound - concrete_13a_sportshoes_walk.wav by sturmankin — sturmankin https://freesound.org/people/sturmankin/sounds/272250/ https://creativecommons.org/publicdomain/zero/1.0/
+grass — Freesound - Hiking Boot Footsteps on Grass by Fission9 — Fission9 https://freesound.org/people/Fission9/sounds/521587/ https://creativecommons.org/publicdomain/zero/1.0/
+gravel — Freesound - Footstep gravel sneakers by xkeril — xkeril https://freesound.org/people/xkeril/sounds/639085/ https://creativecommons.org/publicdomain/zero/1.0/
+sand — Freesound - Walking on beach sand by byjoshberry — byjoshberry https://freesound.org/people/byjoshberry/sounds/431416/ https://creativecommons.org/licenses/by/4.0/
+cloth — Freesound - Clothing rustles by trettfilms — trettfilms https://freesound.org/people/trettfilms/sounds/128233/ https://creativecommons.org/publicdomain/zero/1.0/
+male — Freesound - Heavy_Breathing.wav by AbuNijmeh — AbuNijmeh https://freesound.org/people/AbuNijmeh/sounds/319103/ https://creativecommons.org/publicdomain/zero/1.0/
+female — Freesound - Female Breathing heavily by OwlStorm — OwlStorm https://freesound.org/people/OwlStorm/sounds/151206/ https://creativecommons.org/publicdomain/zero/1.0/
+
+Banda sonora original de Lago Ranco 3D · versión 1
+Ranco (menú), Ribera y Bruma (exploración). Generadas con OpenAI Sound para el proyecto, sin muestras externas aportadas. Normalización, fundidos y codificación MP3. Las licencias de Freesound anteriores no se aplican a la música. Condiciones de uso del resultado generado https://openai.com/policies/terms-of-use/

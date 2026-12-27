@@ -319,3 +319,32 @@ Edge sin interfaz, SwiftShader en CPU, mismo recorrido desde aparición en terce
 | Baja, táctil emulado 1186 × 548 | 1,263 → 1,258 | 1,353 → 1,378 | 1,31 → 1,32 |
 
 Objetivos 60/30 sin alcanzar en CPU. Falta medir GPU y dispositivos físicos. Typecheck, 36 pruebas y build correctos. Pruebas de obstáculo frontal, lateral y cruce angular ±π. Sin verificación exhaustiva de clipping.
+
+## P11A — Arquitectura de audio
+
+AudioManager Web Audio vinculado a la cámara activa de Babylon.js mediante audioFor(scene). Activación al interactuar. Configuración → Audio controla volumen y silencio de Master, Music, Ambience, SFX y UI, persistentes en ranco.audio.v1. Precarga selectiva por URL, caché liberable, reproducción espacial con distancia inversa en metros y crossfade de música y ambiente. Usar derivados locales autorizados y formatos decodificables por el navegador. Precarga en memoria, sin streaming ni archivos de audio incorporados.
+
+La pausa conserva la posición y deja disponible UI. Pérdida de foco suspende el contexto completo. Salida predeterminada del sistema y recuperación al recibir devicechange donde esté disponible. Sin permisos de micrófono. Typecheck y build correctos. 39 pruebas aprobadas con límite temporal de 20 s por prueba tras exceder 5 s en recorrido. Pruebas de audio con dobles de Web Audio, sin emisión. Pendiente verificar escucha y cambio de salida físico con grabaciones reales.
+
+## P11B — Ambiente de campo
+
+AudioManager P11A, canal Ambience. [Créditos y licencias](../runtime/audio/creditos.txt) accesibles en el menú. Seis MP3 mono, 1.598.429 bytes. Tomas de otras localidades, sin síntesis. Tramos acústicos aproximados según P03, P07, P08E y la ensenada, copas del inventario y vialidad. Las aves son ambientación regional, sin inferir observaciones locales. Audio espacial con distancia inversa, mezcla gradual y actualización de proximidad a 8 Hz. Capas continuas de 28, 33 y 43 s con empalmes fundidos, inicio y velocidad ligeramente variables. Cantos separados por 17–51 s. Carga bajo demanda, buffers compartidos y liberación de voces lejanas.
+
+Decodificación completa de seis MP3, escucha de muestras, 41 pruebas con límite de 20 s y build con archivos y créditos correctos. Pendiente audición prolongada y medición en móvil físico.
+
+## Audio del jugador · P11A / SFX
+
+32 fragmentos reales en ocho MP3 mono de 32 kHz (282.016 bytes), [fuentes y licencias CC0 y CC BY 4.0](../runtime/audio/creditos.txt). Pasos por fase de apoyo y, sin modelo visible, por distancia y zancada. Madera, cemento, pasto y grava según malla. Arena como aproximación sonora en borde y suelo suelto sin clasificación específica. Playa principal de grava. Roce al andar y respiraciones masculina y femenina según esfuerzo y recuperación. Variación de tono, volumen y toma sin repetición inmediata.
+
+Decodificación verificada, 44 pruebas y build correctos. Pendiente escucha en juego y móvil físico.
+
+## Banda sonora · AudioManager P11A
+
+[Créditos y condiciones](../runtime/audio/creditos.txt). Ranco (59 s) en inicio tras interacción, Ribera (48 s) y Bruma (52 s) alternadas con primera elección aleatoria, nivel 11,5 % y silencios de 40–105 s. Canal Music, pausa y foco de P11A. MP3 locales a 144 kb/s (2.547.170 bytes), carga individual y liberación de caché. Originales fuera del bundle.
+45 pruebas correctas, incluidas transiciones y pausa, build correcto y duración de los tres MP3 verificada. Pendiente escucha en móvil físico.
+
+## Revisión P11A–P11D
+
+Mezcla inicial en porcentajes. General 84, música 80, ambiente 100, personaje 72, efectos 80 e interfaz 65. Respeta preferencias previas. Restauración persistente, silencio por canal y controles táctiles. Compresor de salida y reducción gradual de música durante cantos. Una voz de oleaje por proximidad, liberación de buffers ambientales, pasos diferidos hasta movimiento y respiración del personaje activo. Pausa con rampas cortas y descarte de acciones transitorias.
+
+47 pruebas automatizadas, incluida simulación de foco, visibilidad, pausa, reanudación y persistencia. Typecheck y build correctos. Sin medición comparativa de FPS ni escucha en dispositivos físicos.

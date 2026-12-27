@@ -58,7 +58,7 @@ function legacySampler(groups:AnimationGroup[]){
 // Fase común desde el apoyo izquierdo. Zancada medida en el rig de referencia.
 const strides={Idle:0,Walk:1.32,Jog:2.02,Run:2.93,Sprint:2.45}
 const states=['Idle','Walk','Jog','Run','Sprint'] as const
-function mix(speed:number){
+export function mix(speed:number){
   let i=1
   while(i<4&&speed>speeds[states[i]!])i++
   const a=states[i-1]!,b=states[i]!

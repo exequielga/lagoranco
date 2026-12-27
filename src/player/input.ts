@@ -6,10 +6,12 @@ import type { Scene } from '@babylonjs/core/scene'
 import { Walker,groundIndex,Momentum } from './controller'
 import { followCamera } from './camera'
 import { settings } from './config'
+import { playerSounds } from './foley'
 import { avatar } from './model'
 
 export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],signal:AbortSignal){
   const floor=groundIndex(scene,bounds)
+  const sounds=playerSounds(scene,floor.materialAt)
   const walker=new Walker(floor)
   const camera=new FreeCamera('peatón',walker.position.clone(),scene)
   camera.inputs.clear()
@@ -28,6 +30,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     rig.update(walker,visible,dt,dt===0)
     const render=enabled&&visible&&Math.hypot(camera.position.x-walker.position.x,camera.position.z-walker.position.z)>(shown?.43:.58)
     if(render)model?.update(walker,dx,dz,dt,reset||!shown)
+    if(dt>0)sounds.update(dt,Math.hypot(dx,dz),walker.position,render?model?.phase:undefined,model?.legScale)
     if(render||shown)model?.show(render)
     shown=render
     readout.textContent='X '+walker.position.x.toFixed(1)+'　 Z '+walker.position.z.toFixed(1)+' m'
@@ -42,6 +45,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     tint(next.assets,look)
     model?.dispose()
     model=next
+    sounds.voice(look.person==='mujer')
     picker.disabled=false
     sync(0,0,0,true)
   }
