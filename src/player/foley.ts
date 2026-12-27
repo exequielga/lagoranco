@@ -11,7 +11,7 @@ const clips=new Map(Object.entries(files).map(([path,url])=>[path.split('/').pop
 export function surface(name=''){
   if(/madera|184516326|Tablas/.test(name))return 'wood'
   if(/verde|cesped|parque/.test(name))return 'grass'
-  if(/playa|cala|grava/.test(name))return 'gravel'
+  if(/playa|cala|grava|ripio/.test(name))return 'gravel'
   if(/arena|borde|suelo|resto/.test(name))return 'sand'
   return 'cement'
 }

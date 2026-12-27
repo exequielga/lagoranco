@@ -8,6 +8,11 @@ import type { Sector } from './data'
 import type { Surface } from './surface'
 
 export const pierViews:Record<string,[number[],number[],number]>={
+  enlacePlaya:[[667,10,417],[678,4,411],.96],
+  portal:[[1078.19,9.23,518.59],[1092.4,9.6,527.93],.82],
+  mapa:[[607.82,4.94,377.3],[610.1,5.02,372.75],.76],
+  mirador:[[1080,9.27,531],[1061,7.86,524],.92],
+  parqueEste:[[1058,90,517],[1059,0,518],1.08],
   revisionPie:[[559,4.68,335.5],[588,4,356],1],
   revisionAlta:[[607,118,362],[605,0,365],1.28],
   revisionFinal:[[595,4.7,430.2],[584,3.8,423],1.09],

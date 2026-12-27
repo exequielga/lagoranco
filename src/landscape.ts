@@ -1,3 +1,4 @@
+import park from '../runtime/parque.json'
 import bay from '../runtime/ensenada.json'
 import {waterfront} from './waterfront'
 import {beachDetails,beachHeight} from './beach'
@@ -80,6 +81,32 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   const finish=coastFinish(scene,s)
   beachDetails(scene,s,finish)
   addPaving(data.paving,s,mesh,finish)
+  for(const [key,part] of Object.entries(park.layers)){
+    const positions=key==='sendero'?part.vertices.flatMap(([x,,z])=>[x!,beachHeight(s,x!,z!)+.032,z!]):part.vertices.flat()
+    const indices=part.indices.slice()
+    if(key==='amarillo'){
+      const edges=new Set<number>(),n=positions.length/3
+      for(let i=0;i<indices.length;i++){
+        const a=indices[i]!,b=indices[i-i%3+(i+1)%3]!
+        if(!edges.delete(b*n+a))edges.add(a*n+b)
+      }
+      positions.push(...positions.map((v,i)=>i%3===1?v-.14:v))
+      for(const edge of edges){
+        const a=Math.floor(edge/n),b=edge%n
+        indices.push(a,b,a+n,a+n,b,b+n)
+      }
+    }
+    const m=mesh('Parque:'+key,positions,indices)
+    finish(m,key==='ripio'?'playa':key==='amarillo'?'pintura':key,positions)
+    if(key==='amarillo'){
+      const yellow=m.material!.clone('Solera parque') as import('@babylonjs/core/Materials/PBR/pbrMaterial').PBRMaterial
+      yellow.albedoColor.set(1,.62,.035)
+      m.material=yellow
+    }
+    m.metadata={parkFloor:key!=='roca'}
+    m.receiveShadows=true
+    m.freezeWorldMatrix()
+  }
   waterfront(scene,s,finish)
   const variant=typeof location!=='undefined' && new URLSearchParams(location.search).get('referencia')==='214048'
   promenadeRail(scene,s,[...data.paving.baranda.slice(0,-1),bay.link] as [number,number][],variant)

@@ -1,5 +1,6 @@
 import {atmosphereSettings} from './environment'
 import {beachHeight} from './beach'
+import park from '../runtime/parque.json'
 import road from '../runtime/vialidad.json'
 import {gravel} from './sculpture'
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
@@ -18,15 +19,19 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import inventory from '../runtime/vegetacion.json'
 import url from '../runtime/vegetacion.glb?url&no-inline'
 
-const trees=[...inventory.arboles,...road.copas.map((xz,i)=>({
+const grove=park.trees.map(([x,y,z,,scale],i)=>({
+  xz:[x!,z!],base:y!,id:'bosque-'+i,modelo:'parque',escala:scale!,radio_m:.32*scale!
+}))
+const palmsXZ=[...road.palmas,[617.7,372.9],[630.2,377.9],[601.1,362.95]]
+const trees=[...inventory.arboles,...grove,...road.copas.map((xz,i)=>({
   xz,id:'copa-vial-'+i,modelo:i===7?'colgante':'parque',escala:[1.14,1,.95,.91,1.15,.87,.93,1][i]??1.16,radio_m:i===7?.46:.37
 }))]
 
 export function trunks(scene:Scene,s:Surface){
-  for(const tree of [...trees,...road.palmas.map((xz,i)=>({xz,id:'palma-'+i,radio_m:.14}))]){
+  for(const tree of [...trees,...palmsXZ.map((xz,i)=>({xz,id:'palma-'+i,radio_m:.14}))]){
     const [x,z]=tree.xz as [number,number]
     const trunk=CreateCylinder('P08B:'+tree.id,{diameter:2*tree.radio_m,height:3,tessellation:10},scene)
-    trunk.position.set(x,(tree.id==='copa-vial-7'?beachHeight(s,x,z):s.height(x,z))+1.5,z)
+    trunk.position.set(x,('base' in tree?Number(tree.base):tree.id==='copa-vial-7'?beachHeight(s,x,z):s.promenade(x,z))+1.5,z)
     trunk.metadata={radius:tree.radio_m}
     trunk.checkCollisions=true
     trunk.isVisible=false
@@ -168,7 +173,7 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
       for(const [i,tree] of group.entries()){
         const m=i?base.createInstance(tree.id+part):base
         const [x,z]=tree.xz as [number,number]
-        m.position.set(x,tree.id==='copa-vial-7'?beachHeight(s,x,z):s.height(x,z),z)
+        m.position.set(x,'base' in tree?Number(tree.base):tree.id==='copa-vial-7'?beachHeight(s,x,z):s.promenade(x,z),z)
         m.scaling.setAll(tree.escala)
         m.rotation.y=i*2.4
         m.isPickable=false
@@ -232,9 +237,9 @@ function palms(scene:Scene,s:Surface,sun:DirectionalLight,shadow:ShadowGenerator
     mat.backFaceCulling=false;mat.twoSidedLighting=true;mat.specularColor.set(.03,.03,.03)
     base.material=mat
     sun.includedOnlyMeshes.push(base)
-    road.palmas.forEach(([x,z],i)=>{
+    palmsXZ.forEach(([x,z],i)=>{
       const tree=i?base.createInstance(base.name+i):base
-      tree.position.set(x!,s.height(x!,z!)+(base===stem?1.4:0),z!)
+      tree.position.set(x!,i>=road.palmas.length?3.02+(base===stem?1.4:0):s.height(x!,z!)+(base===stem?1.4:0),z!)
       tree.rotation.y=i*1.9
       tree.isPickable=false
       shadow.addShadowCaster(tree,false)

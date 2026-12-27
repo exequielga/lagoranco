@@ -2,6 +2,7 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import {CreateTube} from '@babylonjs/core/Meshes/Builders/tubeBuilder'
 import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {groundIndex} from './player/controller'
+import park from '../runtime/parque.json'
 import bay from '../runtime/ensenada.json'
 import road from '../runtime/vialidad.json'
 import pier from '../runtime/muelle.json'
@@ -85,6 +86,23 @@ export async function furniture(scene:Scene,s:Surface,signal:AbortSignal){
     const [x,z]=xz as [number,number]
     contacts.push({...lamp,item:{...lamp.item,xz,id:'vial-'+i},x,z,y:s.promenade(x,z)})
   })
+  const site=(row:number[],id:string,model:string)=>{
+    const [x,y,z,angle]=row as [number,number,number,number]
+    const source=contacts.find(c=>c.item.modelo===model)!
+    const item={...source.item,id,xz:[x,z]}
+    contacts.push({item,x,y,z,angle})
+    const [w,d,h]=item.dimensiones_m as [number,number,number]
+    const body=CreateBox('P08C:'+id,{width:w,depth:d,height:h},scene)
+    body.isVisible=false;body.checkCollisions=true
+    body.position.set(x,y+h/2,z);body.rotation.y=angle
+    const c=Math.cos(angle),sn=Math.sin(angle)
+    body.metadata={blocks:(u:number,v:number)=>Math.abs((u-x)*c-(v-z)*sn)<w/2+.1&&Math.abs((u-x)*sn+(v-z)*c)<d/2+.1}
+    body.freezeWorldMatrix()
+  }
+  park.lamps.forEach((p,i)=>site(p,'parque-farol-'+i,'farol'))
+  park.seats.forEach((p,i)=>site(p,'parque-banco-'+i,'banca'))
+  park.flowers.forEach((p,i)=>site(p,'parque-flores-'+i,'macetero'))
+  site([606.3,3.02,371.9,-.52],'banca-mapa','banca')
   for(const part of container.meshes){
     if(!(part instanceof Mesh)||!part.getTotalVertices())continue
     part.parent=null

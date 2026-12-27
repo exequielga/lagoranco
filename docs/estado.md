@@ -356,3 +356,9 @@ Estación y bodega independientes sobre huellas P03 de 308 y 659 m². Cubiertas 
 Paseo, barandas, cruces y muelle chico unidos en cota visual local 3,02 m, independiente del DSM original. La prueba de unión compara el tablero con el paseo construido. Muro con manchas y juntas. Pasarela final rectangular de 3,30 m estimados con resto inclinado no transitable separado por agua. Base del patio elevada 21 cm, mampostería reutilizada y cuatro peldaños. Viña del Mar con juntas curvilíneas, soleras de 17 cm, cruce rebajado, estacionamiento y equipamiento junto a la feria. Estimaciones en registro de evidencias.
 
 48 pruebas, typecheck y build correctos. Revisión visual en Chrome en calidad baja a nivel peatonal y aéreo. Capturas locales en datos/revision, fuera de dist. Sin medición en móvil físico.
+
+## Costanera oriental y Parque Pisada del Diablo
+
+Corredor de 349 m de eje desde P08H hasta el acceso, con circulación limitada a los nuevos pavimentos y césped en la ampliación. Vereda, estacionamientos, mirador con alcorques, explanada, arco, caseta, cerco y comienzo del camino de ripio. Mapa entre los muelles, mobiliario instanciado, basureros, palmeras y paso entre el balneario y la senda del patio. Se conserva la plataforma del sauce. Posiciones y cartelería aproximadas según registro de evidencias.
+
+49 pruebas correctas, incluido el recorrido del controlador por el mirador hasta el arco sobre la malla de suelo. Typecheck y build correctos con advertencia de tamaño del paquete. Revisión visual en Edge de escritorio en calidad baja. Vistas portal, mirador, mapa, enlacePlaya y parqueEste en datos/revision. Sin medición en móvil físico. Pendiente aprobación visual.

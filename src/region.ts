@@ -1,3 +1,4 @@
+import park from '../runtime/parque.json'
 import url from '../runtime/entorno.bin?url&no-inline'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -14,12 +15,18 @@ export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:st
     const count=header[0]!,size=header[1]!
     cursor+=8
     const data=new VertexData()
-    const p=new Float32Array(buffer,cursor,3*count)
+    let p=new Float32Array(buffer,cursor,3*count)
     cursor+=p.byteLength
-    const faces=new Uint32Array(buffer,cursor,size)
+    let faces=new Uint32Array(buffer,cursor,size)
     cursor+=faces.byteLength
     if(size%3 || faces.some(index=>index>=count))throw Error('Indices del relieve fuera de rango')
     if(!water){
+      const omit=new Set(park.patch.remove)
+      const joined=new Float32Array(p.length+park.patch.points.length)
+      joined.set(p);joined.set(park.patch.points,p.length);p=joined
+      const keep=faces.filter((_,i)=>!omit.has(Math.floor(i/3)))
+      faces=new Uint32Array(keep.length+park.patch.faces.length)
+      faces.set(keep);faces.set(park.patch.faces.map(i=>i+count),keep.length)
       for(let i=0;i<p.length;i+=3){
         const x=p[i]!,z=p[i+2]!
         const gap=Math.max(s.west-x,x-s.east,s.south-z,z-s.north)

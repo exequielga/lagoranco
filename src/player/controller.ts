@@ -46,8 +46,9 @@ export function groundIndex(scene:Scene, bounds:number[]) {
       barriers.push((a:number,b:number)=>(a-x)**2+(b-z)**2<r*r)
     }
   }
-  const meshes=scene.meshes.filter(m=>m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
+  const meshes=scene.meshes.filter(m=>m.metadata?.parkFloor || m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
   meshes.sort((a,b)=>Number(b.name==='P07:piso')-Number(a.name==='P07:piso'))
+  meshes.sort((a,b)=>Number(b.name.startsWith('Parque:'))-Number(a.name.startsWith('Parque:')))
   for(const mesh of meshes){
     const positions=mesh.getVerticesData('position')!
     const indices=mesh.getIndices()!
@@ -75,9 +76,11 @@ export function groundIndex(scene:Scene, bounds:number[]) {
   const fair=scene.metadata?.fairFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
   const patio=scene.metadata?.patioFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
   const floor:Ground=(x,z)=>{
-    if(x<west || x>east || z<south || z>north) return
+    const extension=x>east||z>north
+    if(x<west||z<south)return
     if(barriers.some((blocked:(a:number,b:number)=>boolean)=>blocked(x,z)))return
     for(const sample of cells.get(key(cell(x),cell(z))) ?? []){
+      if(extension&&!surfaces.get(sample)?.startsWith('Parque:'))continue
       const y=sample(x,z)
       if(y!==undefined){
         let lift=0

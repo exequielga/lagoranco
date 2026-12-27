@@ -1,3 +1,4 @@
+import {parkDetails} from './park'
 import {railway} from './railway'
 import {mobile} from './player/touch'
 import {installAudio} from './audioMenu'
@@ -78,6 +79,7 @@ export function start(canvas: HTMLCanvasElement) {
     if(request.signal.aborted)return
     await sculpture(world.scene,model,request.signal)
     if(request.signal.aborted)return
+    parkDetails(world.scene,model)
     railway(world.scene,model,sector.buildings,atmosphereSettings(location.search).tier)
     surfaceDetail(world.scene,atmosphereSettings(location.search).tier)
     const inspect=controls(world.camera,canvas,sector,model)
