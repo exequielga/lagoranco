@@ -55,9 +55,10 @@ export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:st
           vec3 forest=mix(vec3(.115,.218,.161),vec3(.285,.363,.218),.65*light+.3*n.y);
           vec3 stone=vec3(.42,.414,.388);
           vec3 color=mix(forest,stone,smoothstep(.17,.48,slope));
-          color*=.62+.54*light;
-          vec3 air=mix(vec3(.32,.49,.67),haze,smoothstep(2500.,44000.,d));
-          color=mix(color,air,1.-exp(-d*.000064));
+          float mottling=sin(point.x*.022+sin(point.z*.014))*sin(point.z*.033+point.x*.018);
+          color*=(.55+.63*light)*(1.+.064*mottling*(1.-smoothstep(2500.,11000.,d)));
+          vec3 air=mix(vec3(.26,.438,.643),haze,smoothstep(1800.,46500.,d));
+          color=mix(color,air,1.-exp(-d*.000053));
           #endif
           gl_FragColor=vec4(color,1.);
         }`

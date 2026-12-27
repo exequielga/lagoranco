@@ -1,3 +1,5 @@
+import { wardrobe, savedLook, profileFor, tint, type Look } from './wardrobe'
+import { touchControls,mobile } from './touch'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
@@ -20,18 +22,32 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   let third=true
   let model:Awaited<ReturnType<typeof avatar>>
   const rig=followCamera(camera)
+  let shown=false
   const sync=(dt=0,dx=0,dz=0,reset=false)=>{
     const visible=third && !!model
     rig.update(walker,visible,dt,dt===0)
-    model?.update(walker,dx,dz,dt,reset)
-    model?.show(enabled && visible && Math.hypot(camera.position.x-walker.position.x,camera.position.z-walker.position.z)>.42)
+    const render=enabled&&visible&&Math.hypot(camera.position.x-walker.position.x,camera.position.z-walker.position.z)>(shown?.43:.58)
+    if(render)model?.update(walker,dx,dz,dt,reset||!shown)
+    if(render||shown)model?.show(render)
+    shown=render
     readout.textContent='X '+walker.position.x.toFixed(1)+'　 Z '+walker.position.z.toFixed(1)+' m'
   }
-  void avatar(scene,floor,signal).then(result=>{
-    model=result
-    if(model)sync(0,0,0,true)
-  }).catch(error=>{
-    if(!signal.aborted){third=false;picker.value='first';picker.disabled=true;console.error(error)}
+  const initial=savedLook()
+  let revision=0
+  async function replace(look:Look){
+    const token=++revision
+    const next=await avatar(scene,floor,signal,profileFor(look))
+    if(!next)return
+    if(token!==revision){next.dispose();return}
+    tint(next.assets,look)
+    model?.dispose()
+    model=next
+    picker.disabled=false
+    sync(0,0,0,true)
+  }
+  wardrobe(signal,initial,replace)
+  void replace(initial).catch(error=>{
+    if(!signal.aborted&&!model){third=false;picker.value='first';picker.disabled=true;console.error(error)}
   })
   canvas.addEventListener('wheel',e=>{
     if(enabled && third){e.preventDefault();rig.zoom(e.deltaY)}
@@ -40,7 +56,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   const picker=el('perspective') as HTMLSelectElement
   const quality=el('quality') as HTMLSelectElement
   const url=new URL(location.href)
-  const current=url.searchParams.get('calidad')||'medio'
+  const current=url.searchParams.get('calidad')||(mobile()?'bajo':'medio')
   quality.value=current
   const momentum=new Momentum()
   function preferences(open:boolean){
@@ -55,6 +71,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   el('sensitivity').oninput=e=>settings.sensitivity=Number((e.target as HTMLInputElement).value)/1000
   quality.onchange=()=>{el('applyQuality').hidden=quality.value===current}
   el('applyQuality').onclick=()=>{
+    const url=new URL(location.href)
     url.searchParams.set('calidad',quality.value)
     url.searchParams.delete('vista')
     location.assign(url.href)
@@ -74,7 +91,19 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     document.body.dataset.screen=state
     resume.textContent=state==='home'?'Explorar':'Continuar'
   }
+  function toggle(){
+    if(!moving||picker.disabled)return
+    third=!third
+    picker.value=third?'third':'first'
+    sync()
+  }
+  const touch=touchControls(canvas,signal,(x,y)=>walker.look(x,y),pause,toggle,()=>{
+    momentum.stop()
+    keys.clear()
+  })
+  const pad=touch.state
   function pause(){
+    touch.reset()
     pending=moving=false
     momentum.stop()
     keys.clear()
@@ -91,6 +120,12 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   function lock(){
     if(!enabled || moving || pending) return
     canvas.focus({preventScroll:true})
+    if(pad.active){
+      moving=true
+      screen('play')
+      touch.hint()
+      return
+    }
     el('look').textContent='Ratón para mirar'
     pending=true
     try { canvas.requestPointerLock()?.catch(denied) } catch { denied() }
@@ -98,6 +133,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   resume.disabled=false
   document.addEventListener('pointerlockerror',denied,{signal})
   document.addEventListener('pointerlockchange',()=>{
+    if(pad.active&&!document.pointerLockElement)return
     if(document.pointerLockElement!==canvas || !enabled || !pending || document.hidden || !document.hasFocus()){
       pause()
       return
@@ -107,17 +143,14 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     screen('play')
   },{signal})
   document.addEventListener('mousemove',e=>{
-    if(moving && (document.pointerLockElement===canvas || e.buttons===1))walker.look(e.movementX,e.movementY)
+    if(moving && !pad.active && (document.pointerLockElement===canvas || e.buttons===1))walker.look(e.movementX,e.movementY)
   },{signal})
   window.addEventListener('keydown',e=>{
+    if(document.querySelector('#wardrobe[open]'))return
     if(e.code==='Escape' && !el('preferences').hidden){preferences(false);return}
     if(!moving || e.ctrlKey || e.altKey || e.metaKey)return
     if(e.code==='Escape'){pause();return}
-    if(e.code==='KeyC'&&!e.repeat&&!picker.disabled){
-      third=!third
-      picker.value=third?'third':'first'
-      sync()
-    }
+    if(e.code==='KeyC'&&!e.repeat)toggle()
     if(e.code==='KeyR' && !e.repeat){
       keys.clear()
       momentum.stop()
@@ -136,8 +169,8 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     if(!moving)return
     const {x,z}=walker.position
     const dt=Math.min(.25,scene.getEngine().getDeltaTime()/1000)
-    momentum.step(walker,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),
-      keys.has('ShiftLeft')||keys.has('ShiftRight'))
+    momentum.step(walker,dt,pad.forward+axis('KeyW','KeyS'),pad.right+axis('KeyD','KeyA'),
+      pad.running||keys.has('ShiftLeft')||keys.has('ShiftRight'))
     sync(dt,walker.position.x-x,walker.position.z-z)
   })
   return (mode:string)=>{
@@ -151,7 +184,8 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
       sync()
       lock()
     }else{
-      model?.show(false)
+      if(shown)model?.show(false)
+      shown=false
       if(mode==='inicio'){
         walker.reset()
         sync(0,0,0,true)

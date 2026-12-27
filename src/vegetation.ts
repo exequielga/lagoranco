@@ -1,3 +1,4 @@
+import {atmosphereSettings} from './environment'
 import {beachHeight} from './beach'
 import road from '../runtime/vialidad.json'
 import {gravel} from './sculpture'
@@ -33,48 +34,94 @@ export function trunks(scene:Scene,s:Surface){
   }
 }
 
-// Césped corto solo en caras de parque, retirado de todos sus bordes.
-function lawn(scene:Scene,s:Surface){
-  const park=scene.getMeshByName('P05:parque')!
-  const p=park.getVerticesData('position')!,indices=park.getIndices()!
-  const matrices:number[]=[]
-  for(let i=0;i<indices.length;i+=3){
-    const a=Vector3.FromArray(p,3*indices[i]!),b=Vector3.FromArray(p,3*indices[i+1]!),c=Vector3.FromArray(p,3*indices[i+2]!)
-    const area=Vector3.Cross(b.subtract(a),c.subtract(a)).length()/2
-    const margin=.13*Math.max(Vector3.Distance(a,b),Vector3.Distance(b,c),Vector3.Distance(c,a))/(2*area)
-    if(margin>=1/3)continue
-    for(let j=1;j<=area*2;j++){
-      const u=(j*.75487766)%1,v=(j*.56984029)%1,w=1-u-v
-      if(Math.min(u,v,w)<margin)continue
-      const {x,z}=a.scale(u).add(b.scale(v)).add(c.scale(w))
-      if(gravel(x,z)||fairFootprint(x,z)||x<470||x>869||z<226||z>525)continue
-      const m=Matrix.RotationY(x*17+z*5)
-      m.setTranslationFromFloats(x,s.height(x,z)-.012,z)
-      matrices.push(...m.asArray())
+// Distribución determinista sobre las caras verdes, en bloques de diez metros.
+function lawn(scene:Scene,tier:number){
+  const blocks=new Map<number,number[]>()
+  const key=(x:number,z:number)=>Math.floor(x/10)*1024+Math.floor(z/10)
+  const paving=new Map<number,((x:number,z:number)=>boolean)[]>()
+  let seed=903
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const green=['P05:parque','P05:verde','P05:cesped','P08H:parque']
+  const patches=scene.meshes.filter(m=>m.name.startsWith('P08H:')||green.includes(m.name))
+  for(const m of patches.sort((a,b)=>Number(green.includes(a.name))-Number(green.includes(b.name)))){
+    const pos=m.getVerticesData('position')!,idx=m.getIndices()!
+    for(let i=0;i<idx.length;i+=3){
+      const a=Vector3.FromArray(pos,3*idx[i]!),b=Vector3.FromArray(pos,3*idx[i+1]!),c=Vector3.FromArray(pos,3*idx[i+2]!)
+      const u=b.subtract(a),v=c.subtract(a),det=u.x*v.z-u.z*v.x
+      if(Math.abs(det)<.001)continue
+      if(!green.includes(m.name)){
+        const covers=(x:number,z:number)=>{
+          const r=((x-a.x)*v.z-(z-a.z)*v.x)/det,t=((z-a.z)*u.x-(x-a.x)*u.z)/det
+          return r>=0&&t>=0&&r+t<=1
+        }
+        for(let x=Math.floor(Math.min(a.x,b.x,c.x)/10);x<=Math.floor(Math.max(a.x,b.x,c.x)/10);x++)
+          for(let z=Math.floor(Math.min(a.z,b.z,c.z)/10);z<=Math.floor(Math.max(a.z,b.z,c.z)/10);z++){
+            const id=x*1024+z
+            if(!paving.has(id))paving.set(id,[])
+            paving.get(id)!.push(covers)
+          }
+        continue
+      }
+      const count=Math.floor(Math.abs(det)*[.9,1.8,4.6][tier]!+random())
+      for(let j=0;j<count;j++){
+        let r=random(),t=random()
+        if(r+t>1){r=1-r;t=1-t}
+        const x=a.x+u.x*r+v.x*t,z=a.z+u.z*r+v.z*t,id=key(x,z)
+        if(x<470||x>869||z<226||z>525||gravel(x,z)||fairFootprint(x,z))continue
+        if(paving.get(id)?.some(test=>test(x,z)))continue
+        const vigor=.68+.18*Math.sin(.63*x+.19*z)+.14*Math.cos(z*1.7-x*.35)
+        if(random()>vigor)continue
+        if(!blocks.has(id))blocks.set(id,[])
+        const scale=.45+random()*.58+vigor*.25
+        const mat=Matrix.RotationY(random()*6.28)
+        mat.scaleToRef(scale,mat)
+
+        mat.setRowFromFloats(3,x,a.y+u.y*r+v.y*t-.012,z,1)
+        blocks.get(id)!.push(...mat.asArray())
+      }
     }
   }
   const tuft=new Mesh('P08B pasto',scene),vd=new VertexData()
   const pos:number[]=[],faces:number[]=[],colors:number[]=[]
-  for(let i=0;i<9;i++){
-    const x=.071*Math.cos(i*2.4),z=.071*Math.sin(i*2.4)
-    pos.push(x-.011,0,z,x+.011,0,z,x*1.55,.075+.026*Math.sin(i),z*1.42)
-    faces.push(i*3,i*3+1,i*3+2)
-    colors.push(.075,.14,.03,1,.09,.17,.04,1,.32,.43,.12,1)
+  for(let i=0;i<10;i++){
+    const x=.061*Math.cos(i*2.4),z=.061*Math.sin(i*2.4),h=.069+.033*random()
+    const k=pos.length/3,l=.009*random()+.006
+    pos.push(x-l,0,z,x+l,0,z,x*1.3-l*.56,h*.64,z*1.21,x*1.3+l*.56,h*.64,z*1.21,x*1.8,h,z*1.46)
+    faces.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4)
+    const tone=random()*.13
+    colors.push(.15,.22,.07,1,.16,.23,.08,1,.3+tone,.42,.14,1,.34,.47,.16,1,.48+tone,.59,.24,1)
   }
-  vd.positions=pos;vd.indices=faces;vd.colors=colors;vd.applyToMesh(tuft)
+  vd.positions=pos;vd.indices=faces;vd.colors=colors;vd.applyToMesh(tuft,true)
   const mat=new StandardMaterial('Pasto',scene)
-  mat.disableLighting=true;mat.emissiveColor.set(.44,.54,.23);mat.backFaceCulling=false
+  mat.disableLighting=true;mat.emissiveColor.set(.83,.88,.75);mat.backFaceCulling=false
   tuft.material=mat;tuft.isPickable=false
-  tuft.thinInstanceSetBuffer('matrix',new Float32Array(matrices),16)
-  tuft.addLODLevel(230,null)
+  const rest=pos.slice(),radius=[1,2,3][tier]!
+  let prev=-1,time=0
+  scene.onBeforeRenderObservable.add(()=>{
+    const {x,z}=scene.activeCamera!.position,id=key(x,z)
+    if(prev!==id){
+      prev=id
+      const list:number[]=[]
+      for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
+        const group=blocks.get(id+i*1024+j)
+        if(group)list.push(...group)
+      }
+      tuft.isVisible=list.length>0
+      if(list.length)tuft.thinInstanceSetBuffer('matrix',new Float32Array(list),16)
+    }
+    if(!tuft.isVisible||!tier)return
+    time+=scene.getEngine().getDeltaTime()*.001
+    for(let i=0;i<pos.length;i+=3)pos[i]=rest[i]!+rest[i+1]!**2*(Math.sin(time*2.1+i*.04)+.43*Math.sin(time*4))
+    tuft.updateVerticesData('position',pos)
+  })
 }
-
 export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
   const container=await LoadAssetContainerAsync(url,scene,{pluginExtension:'.glb'})
   if(signal.aborted){container.dispose();return}
   container.addAllToScene()
   trunks(scene,s)
-  lawn(scene,s)
+  const {tier}=atmosphereSettings(location.search)
+  lawn(scene,tier)
   const sun=scene.getLightByName('Sol costanera') as DirectionalLight
   sun.position.set(591,152,535)
   sun.shadowMinZ=10;sun.shadowMaxZ=450
@@ -82,7 +129,7 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
   palms(scene,s,sun,shadow)
   shadow.bias=.0003;shadow.normalBias=.035
   shadow.usePercentageCloserFiltering=true
-  shadow.filteringQuality=ShadowGenerator.QUALITY_LOW
+  shadow.filteringQuality=tier===2?ShadowGenerator.QUALITY_HIGH:ShadowGenerator.QUALITY_LOW
   for(const m of sun.includedOnlyMeshes)if(m.name.startsWith('P05:'))m.receiveShadows=true
   for(const kind of ['parque','colgante']){
     const group=trees.filter(t=>t.modelo===kind)
@@ -91,18 +138,33 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
       const base=get('H'),far=get('L')
       for(const mesh of [base,far]){
         if(part==='Hojas'){
-          // Difusi?n por el reverso de las hojas recortadas.
+          // Difusión por el reverso de las hojas recortadas.
           const leaves=mesh.material as PBRMaterial
-          leaves.twoSidedLighting=false
+          leaves.twoSidedLighting=true
+          leaves.alphaCutOff=.43
+          leaves.albedoColor.set(.76,.83,.63)
           leaves.emissiveTexture=leaves.albedoTexture
-          leaves.emissiveColor.set(.14,.17,.09)
-          leaves.directIntensity=.69
+          leaves.emissiveColor.set(.085,.105,.056)
+          leaves.directIntensity=.82
         }
+        // Oscurecer el interior de la copa y la inserción del tronco.
+        const xyz=mesh.getVerticesData('position')!,colors=mesh.getVerticesData('color')
+        const tone:number[]=[]
+        const bounds=mesh.getBoundingInfo().boundingBox
+        const radius=bounds.extendSize
+        for(let i=0;i<xyz.length;i+=3){
+          const j=i/3*4
+          const v=xyz[i+1]!,radial=Math.hypot(xyz[i]!/radius.x,xyz[i+2]!/radius.z)
+          const occlusion=part==='Hojas'?.55+.42*Math.min(1,radial)+.1*v/bounds.maximum.y:.66+.31*Math.min(1,v/2)
+          const warm=1+.07*Math.sin(2*xyz[i]!+v*.83)
+          tone.push((colors?.[j]??1)*occlusion*warm,(colors?.[j+1]??1)*occlusion,(colors?.[j+2]??1)*occlusion/warm,1)
+        }
+        mesh.setVerticesData('color',tone)
         mesh.parent=null
         mesh.isPickable=false
         sun.includedOnlyMeshes.push(mesh)
       }
-      base.addLODLevel(68,far)
+      base.addLODLevel([40,65,88][tier]!,far)
       for(const [i,tree] of group.entries()){
         const m=i?base.createInstance(tree.id+part):base
         const [x,z]=tree.xz as [number,number]
@@ -119,10 +181,10 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
         let time=0,last=0
         scene.onBeforeRenderObservable.add(()=>{
           time+=scene.getEngine().getDeltaTime()*.001
-          if(time-last<.05||!group.some(({xz})=>Math.hypot(scene.activeCamera!.position.x-xz[0]!,scene.activeCamera!.position.z-xz[1]!)<78))return
+          if(time-last<(tier?.05:.12)||!group.some(({xz})=>Math.hypot(scene.activeCamera!.position.x-xz[0]!,scene.activeCamera!.position.z-xz[1]!)<78))return
           last=time
           for(let i=0;i<points.length;i+=3)
-            points[i]=rest[i]!+.006*rest[i+1]!*Math.sin(time*1.45+rest[i+2]!*.54+rest[i+1]!*.4)
+            points[i]=rest[i]!+.006*rest[i+1]!*Math.sin(time*1.45+rest[i+2]!*.54+rest[i+1]!*.4)*(.88+.28*Math.sin(time*.8+rest[i]!*.69))
           base.updateVerticesData('position',points)
         })
       }

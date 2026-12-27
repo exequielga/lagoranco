@@ -251,3 +251,71 @@ El tablero secundario conserva su eje y ancho modelado de 4,24 m hasta la junta 
 Actualización de asientos del principal desde el fin de la terraza (19 m). Cuatro a la derecha cada 10,45 m y dos a la izquierda separados 30,95 m entre centros. Colisiones verificadas en ambas perspectivas, 32 pruebas correctas. [Cenital](asientos-cenital.png).
 Paseo entre muelles. [Cenital](paseoS.png) y [peatonal](paseoPie.png). Ancho de proyecto 6,525 m (1,5 × 4,35 m del tramo anterior sin ensanches), cota local constante 3,02 m con enlaces exteriores al DSM. S interpretada con desplazamiento lateral ±1,35 m, sin medición topográfica. Tres bancas con contactos reubicados. Sin adjunto nuevo, encuadre aproximado hacia el principal. Typecheck, 32 pruebas y build correctos.
 Balneario · [Vista comparable](accesoBalneario.png) y [extensión](gradasAerea.png). Foto privada 215526 y captura descarga.png. Paseo curvo entre X 657 y 779 m, dos escalones de 8,5 cm sobre la pendiente, tres tramos de tablones, césped interior y segundo árbol colgante en copa-vial-7. Interpretación aproximada sin levantamiento. Reutiliza recursos propios y contactos P05. Regeneración P08G, P08E, P08H. Edge, typecheck, 32 pruebas y build correctos.
+
+
+## P09C — Refinamiento gráfico
+
+Hierba instanciada con densidad y alcance por calidad en superficies verdes, viento y sombreado de copas. Materiales costeros con oclusión de cavidades y rugosidad derivadas del relieve. Microdetalle PBR compartido y filtrado de sombras más fino en alta. Se conserva el antialiasing del motor. Cambios de exposición, luz, nubes, bruma, oleaje y reflejos sin alterar cotas ni colisiones. Procedimientos propios, sin recursos externos nuevos. Sin biselado geométrico ni SSAO de pantalla completa.
+
+[Comparador local](p09c.html). Edge con SwiftShader, Vite, calidad media, 1223 × 695, cámaras fijas, 11,1 s de espera y 20 intervalos de animación por vista. Balneario con cámara temporal desde (700, 5.43, 423.06) hacia (714, 2.35, 426.25), FOV 1.14. Una muestra por vista, sensible a carga de CPU. Falta medir en GPU física.
+
+| Vista | Antes (FPS) | Después (FPS) |
+|---|---:|---:|
+| Costanera | [1,78](p09c-antes-paseoFoto.png) | [1,74](p09c-despues-paseoFoto.png) |
+| Balneario | [3,57](p09c-antes-balnearioC.png) | [2,60](p09c-despues-balnearioC.png) |
+| Muelle principal | [2,80](p09c-antes-tablero.png) | [3,37](p09c-despues-tablero.png) |
+| Muelle pequeño | [2,33](p09c-antes-chicoPie.png) | [2,01](p09c-despues-chicoPie.png) |
+| Patio de comidas | [1,09](p09c-antes-comedor.png) | [0,95](p09c-despues-comedor.png) |
+
+Typecheck, 32 pruebas y build correctos. Vite advierte del tamaño de los paquetes. Mayor caída en balneario (27 %).
+
+## P10B — Controles táctiles
+
+Pointer Events con captura independiente para joystick, mirada y carrera mantenida. Zona muerta radial del 14 %, carrera automática opcional desde el 92 %. Mismo Momentum, Walker y colisiones. Configuración local de sensibilidad táctil, tamaño, márgenes, altura y lateralidad. La orientación reinicia gestos, la pérdida de foco pausa. Teclado y ratón ocultan el HUD táctil. Puntero principal grueso inicia en baja salvo elección explícita, con presupuesto de 0,65 / 1,05 / 1,60 Mpx por nivel.
+
+Edge emulado en 390×844, 844×390, 1024×768 y 1366×768. Verificados tres contactos simultáneos, giro, carrera, cámara, orientación, pausa, zurdos, cambio a teclado y pérdida de foco. Typecheck, 34 pruebas (incluidas colisiones) y build correctos. Persiste aviso de tamaño de paquetes. Pendiente validar fluidez y ergonomía en hardware táctil real. Sin cambios de escenario ni recursos externos.
+
+## P10C.1 — Personajes en revisión
+
+Perfil masculino por defecto. Parámetros `?personaje=mujer`, `?personaje=hombre` y `?personaje=original`. Selección al cargar, sin menú nuevo. Dispositivos con puntero principal grueso o calidad baja cargan solo el GLB ligero. Se mantiene casual-man.glb. El perfil define recurso, huesos de apoyo y medidas del calzado. Walker, cámaras, colisiones y entrada permanecen intactos.
+
+| Vistas frontal, lateral y posterior | Bytes | Triángulos |
+|---|---:|---:|
+| [Hombre](p10c-male.png) | 3661764 | 34855 |
+| [Mujer](p10c-female.png) | 3828748 | 29584 |
+| [Hombre móvil](p10c-male-lite.png) | 1519252 | 14733 |
+| [Mujer móvil](p10c-female-lite.png) | 1636492 | 12269 |
+
+[Fuentes y derechos](../runtime/player/LICENCIA.md). Se priorizó MakeHuman por la redistribución CC0, frente a [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) sin verificación de redistribución directa de GLB, [Rain de Blender Studio](https://studio.blender.org/characters/rain/v4/) por estilo y Vinish por rig reducido. Texturas de hasta 2048 px o 1024 px en móvil, materiales PBR con normal y oclusión en vestuario. Rig corporal de 52 articulaciones con dedos, sin rig facial. Edge con Babylon.js, cuatro GLB en reposo y ensayo de caminata y carrera en plano de prueba. Se reutilizan clips del original. Pendiente validar captura de movimiento externa y dispositivos físicos.
+Validación P10C.1 satisfactoria en TypeScript, 35 pruebas y compilación estática con los cuatro GLB.
+
+## P10C.2 — Captura de movimiento
+
+13 clips CMU in place por personaje y LOD. [Permisos, tomas y fotogramas](../runtime/player/LICENCIA.md). GLB en bytes, hombre 3.873.160, mujer 4.040.152, versiones móviles 1.730.648 y 1.847.900. La variante original conserva su repertorio. Ciclos seleccionados según velocidad efectiva (Walk bajo 1,9 m/s, Jog bajo 3,1, Run bajo 5,2 y Sprint desde 5,2). A 3,5 m/s se usa Run. Transiciones recortadas al tiempo de respuesta, orientación externa en giros, bloqueo limitado de tobillo y apoyo con fase aérea. Sin cambios de controles, cámaras ni escenario.
+
+Visor temporal Babylon.js en Edge. Tres muestras por clip en cada GLB y secuencia de reposo, marcha, carrera, giros y frenado sobre plano, sin transformaciones no finitas. Typecheck, 35 pruebas y build correctos. Falta comprobar deslizamiento residual en pendientes y rendimiento móvil físico.
+
+## P10C.3 — Locomoción
+
+FSM con mezcla continua de Idle y ciclos P10C.2 a 1,8 / 3,5 / 5,5 / 7 m/s. Trote predeterminado a 3,5, carrera máxima con los controles anteriores y ritmos intermedios según velocidad efectiva. Zancada por distancia y longitud de pierna, IK de dos segmentos, anclaje de talón o punta y liberación en vuelo. Se conservan clips, cámaras, controles y colisiones.
+
+Edge y Babylon.js sobre plano, ambos GLB y sus LOD, 300 pasos por ritmo a 60 Hz simulados, descartados los primeros 60. Desplazamiento horizontal medio en mm por paso de simulación de puntos de suela bajo 25 mm en dos muestras consecutivas, antes → después. Hombre 23→2, 9→7, 15→13, 19→10. Mujer 25→2, 10→7, 23→10, 27→11. La muestra incluye rodadura del pie y cambia con el despeje. Giros y frenado sin valores inválidos. Queda desplazamiento residual, sin validación en pendientes. Typecheck, 35 pruebas y build correctos.
+
+## P10C.4 — Selector de personaje
+
+Inicio → Personaje y Configuración → Cambiar personaje. Vista previa Idle giratoria mediante arrastre o flechas. Cinco tonos para el conjunto (material compartido por las prendas) y cinco para el cabello. Guardar aplica al jugador sin recrear el controlador y persiste en ranco.character.v1 si localStorage está disponible. Una selección explícita por URL prevalece hasta guardar. Cancelar descarta el borrador.
+
+Edge [escritorio](p10c4-escritorio.png) y [teléfono emulado](p10c4-movil.png). Verificados giro táctil, tintes y selección tras recargar, cancelación y cambio desde pausa conservando X/Z después de caminar. Typecheck, 35 pruebas y build correctos.
+
+## P10C.5 — Seguimiento, sombras y coste del personaje
+
+Cámara amortiguada con consultas en el centro y las esquinas, retracción ante obstáculos y recuperación progresiva. Sombra dinámica aproximada por segmentos de las articulaciones según dirección solar y contacto sobre suelo válido. En móvil se simplifica la proyección, se omite el mapa de normales y se agrupan los dedos estáticos en las manos (22 articulaciones, 52 en escritorio). Sin actualización de pose ni IK cuando el modelo está oculto. Mezcla sin evaluar dos ciclos cuando uno tiene peso despreciable.
+
+Edge sin interfaz, SwiftShader en CPU, mismo recorrido desde aparición en tercera persona, avance simulado a 30 Hz, 10 fotogramas de preparación y 20 medidos por variante. Una pasada, sin evidencia de ganancia sostenida. FPS antes → después.
+
+| Calidad y resolución interna | Hombre | Mujer | Media |
+|---|---:|---:|---:|
+| Media, escritorio 1280 × 720 | 1,176 → 1,225 | 1,158 → 1,022 | 1,17 → 1,12 |
+| Baja, táctil emulado 1186 × 548 | 1,263 → 1,258 | 1,353 → 1,378 | 1,31 → 1,32 |
+
+Objetivos 60/30 sin alcanzar en CPU. Falta medir GPU y dispositivos físicos. Typecheck, 36 pruebas y build correctos. Pruebas de obstáculo frontal, lateral y cruce angular ±π. Sin verificación exhaustiva de clipping.

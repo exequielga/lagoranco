@@ -13,7 +13,7 @@ import type {Surface} from './surface'
 const palette={
   azul:[89,112,162], calzada:[130,131,129], estacionamiento:[146,147,142], pintura:[239,236,219], acera:[168,165,154],
   hormigon:[161,158,151], sendero:[135,132,126], franja:[226,145,139], alerta:[247,218,124], solera:[151,147,132], madera:[153,127,99],
-  rojizo:[154,81,66], playa:[91,90,94], suelo:[153,143,109], parque:[92,132,60], roca:[125,123,121]
+  rojizo:[154,81,66], playa:[91,90,94], suelo:[143,130,98], parque:[88,120,54], roca:[125,123,121]
 }
 type Kind=keyof typeof palette
 function generator(seed:number){
@@ -28,7 +28,7 @@ function material(scene:Scene,key:Kind){
   mat.roughness=key==='sendero'?.74:.88
   mat.backFaceCulling=false
   mat.twoSidedLighting=true
-  const n=key==='suelo'||key==='playa'?512:256, random=generator(802+key.length)
+  const n=key==='suelo'||key==='playa'||key==='parque'?512:256, random=generator(802+key.length)
   const h=new Float32Array(n*n)
   const rgb=new Uint8Array(n*n*4),normal=new Uint8Array(rgb.length)
   const layers=[5,19,64,n/2].map(size=>{
@@ -49,6 +49,17 @@ function material(scene:Scene,key:Kind){
     const grain=random()-.5
     let relief=c*.28+d*.34+grain*.18
     let tint=a*.13+b*.1
+    if(key==='parque'){
+      const dry=Math.max(0,.6*a+.46*b+.13*c)
+      tint=a*.23+b*.31+c*.28+d*.19+grain*.31
+      relief=grain*.4+d*.35+c*.26
+      rgb[4*i]=Math.max(0,88*(1+tint)+dry*64)
+      rgb[4*i+1]=Math.max(0,121*(1+tint)+dry*11)
+      rgb[4*i+2]=Math.max(0,54*(1+tint)+dry*28)
+      rgb[4*i+3]=255
+      h[i]=relief
+      continue
+    }
     if(key==='madera'){
       const seam=y%16===0
       relief=seam?-.85:relief+.2*Math.sin(y*1.8+b*5)
@@ -89,6 +100,18 @@ function material(scene:Scene,key:Kind){
     t.anisotropicFilteringLevel=4
     return t
   }
+  // Canales lineales de oclusión y rugosidad a partir del mismo relieve.
+  const orm=new Uint8Array(rgb.length)
+  for(let i=0;i<h.length;i++){
+    const cavity=Math.max(0,-h[i]!)
+    orm[4*i]=255-Math.min(90,cavity*112)
+    orm[4*i+1]=Math.max(140,Math.min(255,219-h[i]!*55))
+    orm[4*i+3]=255
+  }
+  mat.metallicTexture=map(orm)
+  mat.useAmbientOcclusionFromMetallicTextureRed=true
+  mat.useRoughnessFromMetallicTextureGreen=true
+  mat.useRoughnessFromMetallicTextureAlpha=false
   mat.albedoTexture=map(rgb)
   mat.bumpTexture=map(normal)
   return mat
@@ -155,13 +178,17 @@ export function coastFinish(scene:Scene,s:Surface){
   return (mesh:Mesh,id:string,positions:number[])=>{
     const key=id as Kind
     const uv:number[]=[],colors:number[]=[]
-    const period=key==='playa'?2.35:key==='sendero'?1.32:key==='alerta'?.428:key==='franja'?1.12:key==='suelo'?9:3
+    const period=key==='parque'?6.7:key==='playa'?2.35:key==='sendero'?1.32:key==='alerta'?.428:key==='franja'?1.12:key==='suelo'?9:3
     for(let i=0;i<positions.length;i+=3){
       const a=positions[i]!,b=positions[i+2]!
       if(key==='franja'||key==='alerta'){
         const angle=Math.atan2(354.6745-304.3189,584.094-502.8175)
         uv.push((a*Math.cos(angle)+b*Math.sin(angle))/period,(b*Math.cos(angle)-a*Math.sin(angle))/period)
       }else uv.push((a*.974-b*.227)/period,(a*.227+b*.974)/period)
+      if(key==='parque'||key==='suelo'){
+        uv[uv.length-2]!+=.27*Math.sin(a*.33+b*.17)
+        uv[uv.length-1]!+=.21*Math.cos(b*.47-a*.18)
+      }
       if(key==='playa'){
         uv[uv.length-2]!+=.14*Math.sin(a*1.78+b)
         uv[uv.length-1]!+=.15*Math.cos(b*.83-a)
@@ -174,6 +201,11 @@ export function coastFinish(scene:Scene,s:Surface){
           return Math.hypot(a-l-t*dx,b-r-t*dz)
         }))
         shade*=1-.49*Math.exp(-distance/3)
+      }
+      if(key==='parque'){
+        const dry=.5+.25*Math.sin(a*.43+b*.13)+.25*Math.cos(b*.68-a*.32)
+        colors.push(shade*(.77+.63*dry),shade*(.86+.25*dry),shade*(.78+.31*dry),1)
+        continue
       }
       // El suelo junto al l?mite oeste de la playa comparte el tono de la grava.
       const beach=key==='suelo'?Math.max(0,1-Math.hypot(a-u,b-v)/18):0
@@ -196,5 +228,37 @@ export function coastFinish(scene:Scene,s:Surface){
     mesh.setVerticesData('uv',uv)
     mesh.setVerticesData('color',colors)
     apply(mesh,key)
+  }
+}
+
+// Una textura lineal compartida: microdetalle, normal Y, rugosidad, normal X.
+export function surfaceDetail(scene:Scene,tier:number){
+  scene.imageProcessingConfiguration.exposure=1.04
+  scene.imageProcessingConfiguration.contrast=1.055
+  if(tier<2)return
+  const n=512,bytes=new Uint8Array(n*n*4)
+  const rand=generator(903)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=(x+n*y)*4
+    const pit=rand()<.036
+    const grain=rand()-.5
+    bytes[i]=128+grain*85-(pit?50:0)
+    bytes[i+1]=128+(rand()-.5)*56
+    bytes[i+2]=128+grain*76+(pit?38:0)
+    bytes[i+3]=128+(rand()-.5)*56
+  }
+  const detail=RawTexture.CreateRGBATexture(bytes,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
+  detail.uScale=detail.vScale=5.83
+  detail.anisotropicFilteringLevel=4
+  for(const m of scene.materials){
+    if(!(m instanceof PBRMaterial)||!m.albedoTexture||m.alpha<1||m.name==='Follaje'||m.name==='Opal')continue
+    const metal=/Acero|Metal|Negro|Rojo|Oxido|Zinc|Pintura|Blanco/.test(m.name)
+    const organic=/Corteza|Madera|Liston|Tablas|parque|suelo/.test(m.name)
+    if(m.bumpTexture)m.bumpTexture.level=organic?.85:metal?.43:.72
+    m.detailMap.texture=detail
+    m.detailMap.diffuseBlendLevel=metal?.12:organic?.31:.25
+    m.detailMap.bumpLevel=metal?.18:.37
+    m.detailMap.roughnessBlendLevel=metal?.28:.17
+    m.detailMap.isEnabled=true
   }
 }

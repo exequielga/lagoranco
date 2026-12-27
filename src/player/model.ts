@@ -1,79 +1,114 @@
+import { atmosphereSettings } from '../environment'
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import { leg } from './legs'
 import '@babylonjs/loaders/glTF'
 import '@babylonjs/core/Animations/animatable'
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { contactShadow } from './contact'
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Walker } from './controller'
 import { settings } from './config'
 import { angleTowards, Gait, poseSampler } from './animations'
-import url from '../../runtime/player/casual-man.glb?url&no-inline'
+import { character } from './characters'
+import { mobile } from './touch'
 
-export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|undefined,signal:AbortSignal){
-  const assets=await LoadAssetContainerAsync(url,scene,{pluginExtension:'.glb'})
+export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|undefined,signal:AbortSignal,profile=character(location.search,mobile())){
+  const assets=await LoadAssetContainerAsync(profile.url,scene,{pluginExtension:'.glb'})
   if(signal.aborted){assets.dispose();return}
   const root=new TransformNode('Jugador',scene)
   assets.addAllToScene()
-  const sun=new DirectionalLight('Luz del jugador',new Vector3(.45,-.8,.4),scene)
+  const light=atmosphereSettings(location.search)
+  const lite=mobile()||!light.tier
+  const sun=new DirectionalLight('Luz del jugador',light.sun.negate(),scene)
+  sun.diffuse.set(1,.936,.842)
   sun.intensity=1.35
   sun.includedOnlyMeshes=assets.meshes
-  const shadow=contactShadow(scene,ground)
+  const shadow=contactShadow(scene,ground,assets.transformNodes,sun.direction,lite)
+  for(const material of assets.materials){
+    if(!(material instanceof PBRMaterial))continue
+    if(lite)material.bumpTexture=null
+    material.maxSimultaneousLights=2
+  }
   for(const mesh of assets.meshes) mesh.isPickable=false
   assets.meshes[0]!.parent=root
-  const pose=poseSampler(assets.animationGroups)
-  const feet=['Foot_L','Foot_R'].map(name=>{
+  const captured=assets.animationGroups.some(g=>g.name==='Sprint')
+  const feet=profile.feet.map(name=>{
     const node=assets.transformNodes.find(t=>t.name===name)
     if(!node) throw Error('Falta '+name)
-    return {node,rest:node.position.clone(),lock:undefined as Vector3|undefined}
+    return {node,ik:captured?leg(node):undefined,pivot:0,previous:undefined as Vector3|undefined,rest:node.position.clone(),lock:undefined as Vector3|undefined}
   })
-  const chest=assets.transformNodes.find(t=>t.name==='Chest')
-  const head=assets.transformNodes.find(t=>t.name==='Head')
-  let lean=0
+  const pose=poseSampler(assets.animationGroups,(feet[0]?.ik?.length??.87)/.87)
   let gait=new Gait()
   root.setEnabled(false)
+  sun.setEnabled(false)
+  let shown=false
   return {
-    show(visible:boolean){root.setEnabled(visible);shadow(root.position,visible)},
+    assets,
+    dispose(){shadow.dispose();sun.dispose();assets.dispose();root.dispose()},
+    show(visible:boolean){
+      if(visible!==shown){
+        shown=visible
+        root.setEnabled(visible)
+        sun.setEnabled(visible)
+      }
+      shadow(root.position,visible)
+    },
     update(walker:Walker,dx:number,dz:number,dt:number,reset:boolean){
-      if(reset){lean=0;gait=new Gait();root.rotation.y=walker.yaw;feet.forEach(f=>f.lock=undefined)}
+      if(reset){gait=new Gait();root.rotation.y=walker.yaw;feet.forEach(f=>{f.lock=f.previous=undefined})}
+      if(!reset&&dt<=0)return
       const distance=Math.hypot(dx,dz)
-      const previous=root.rotation.y
-      if(distance>.00001) root.rotation.y=angleTowards(root.rotation.y,Math.atan2(dx,dz),dt)
-      gait.update(dt,distance)
-      pose(gait)
-      if(dt>0){
-        const turn=Math.max(-1,Math.min(1,(root.rotation.y-previous)/(dt*5)))
-        lean+=(turn*gait.motion-lean)*(1-Math.exp(-dt*10))
-      }
-      if(chest?.rotationQuaternion){
-        const q=chest.rotationQuaternion
-        q.multiplyInPlace(Quaternion.RotationYawPitchRoll(.12*lean,.043*gait.sprint,-.095*lean))
-      }
-      if(head?.rotationQuaternion){
-        const rest=1-gait.motion
-        const breath=gait.idle*Math.PI*2
-        const glance=.065*Math.sin(breath)*rest
-        head.rotationQuaternion.multiplyInPlace(Quaternion.RotationYawPitchRoll(
-          glance+.16*lean,.017*Math.cos(breath)*rest,.045*lean))
-      }
+      const heading=Math.atan2(dx,dz)
+      const delta=heading-root.rotation.y
+      const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
+      if(distance>.00001) root.rotation.y=angleTowards(root.rotation.y,heading,dt)
+      if(!captured)gait.update(dt,distance)
+      pose(gait,dt,distance,turn,reset)
       const p=walker.position
       root.position.set(p.x,p.y-settings.eye,p.z)
       // Talón y punta en el sistema local del tobillo del GLB.
-      const gaps=feet.map(({node,rest})=>{
+      const gaps=feet.map(foot=>{
+        const {node,rest}=foot
         node.position.copyFrom(rest)
         const matrix=node.computeWorldMatrix(true)
-        return Math.min(...[-.065,.17].map(z=>{
-          const shoe=Vector3.TransformCoordinates(new Vector3(0,-.064,z),matrix)
+        const samples=[profile.heel,profile.toe].map(z=>{
+          const shoe=Vector3.TransformCoordinates(new Vector3(0,-profile.sole,z),matrix)
           return shoe.y-(ground(shoe.x,shoe.z)??root.position.y)
-        }))
+        })
+        if(!foot.lock)foot.pivot=samples[0]!<samples[1]!?profile.heel:profile.toe
+        return Math.min(...samples)
       })
-      const offset=Math.min(...gaps)
+      const offset=Math.min(captured?0:Infinity,...gaps)
       root.position.y-=offset
       for(const [i,foot] of feet.entries()){
         const {node}=foot
         // Repartir pequeñas variaciones de pendiente entre ambos apoyos.
         const gap=gaps[i]!-offset
+        if(foot.ik){
+          const matrix=node.computeWorldMatrix(true)
+          const sole=Vector3.TransformCoordinates(new Vector3(0,-profile.sole,foot.pivot),matrix)
+          // El pie en vuelo puede rozar el suelo aun cuando avanza rápidamente.
+          const ankle=matrix.getTranslation()
+          const previous=foot.previous
+          foot.previous=ankle
+          const phase=(gait.phase+i*.5)%1
+          const swing=gait.inCycle&&phase>.54&&phase<.98
+          const travel=previous&&dt>0?Math.hypot(ankle.x-previous.x,ankle.z-previous.z)/dt:0
+          if(swing||gap>.04||Math.abs(turn)>.65||distance>.35)foot.lock=undefined
+          else if(!foot.lock&&gap<.012)foot.lock=sole.clone()
+          const shift=foot.lock?.subtract(sole)??Vector3.Zero()
+          shift.y=0
+          const drift=shift.length()
+          const release=Math.min(1,Math.max(0,(.14-drift)/.08))
+          if(!release)foot.lock=undefined
+          shift.scaleInPlace(release*Math.max(0,Math.min(1,(.04-gap)/.028)))
+          const clearance=swing?Math.min(.045,travel*.01):0
+          shift.y=swing?Math.max(0,clearance-gap):-Math.min(.04,gap)*Math.max(0,1-gap/.06)
+          if(shift.lengthSquared()>1e-9)foot.ik.solve(ankle.add(shift))
+          continue
+        }
         const correction=Math.min(.055,gap)*Math.max(0,1-gap/.12)
         // Mantener el tobillo de apoyo en el plano horizontal durante la pisada.
         // Limitar el ajuste al girar o cambiar de ritmo para no estirar la pierna.
@@ -85,7 +120,7 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
         const length=shift.length()
         // Soltar gradualmente al despegar, antes de alcanzar la extension maxima.
         const contact=Math.max(0,1-gap/.055)
-        const reach=.067-.018*Math.abs(lean)
+        const reach=.067
         if(length>reach)shift.scaleInPlace(reach/length)
         shift.scaleInPlace(contact*contact*(3-2*contact)*gait.motion)
         shift.y=-correction

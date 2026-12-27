@@ -1,3 +1,6 @@
+import {mobile} from './player/touch'
+import {surfaceDetail} from './coast'
+import {atmosphereSettings} from './environment'
 import {region} from './region'
 import {sculpture} from './sculpture'
 import {installFair} from './fair'
@@ -41,7 +44,16 @@ export function start(canvas: HTMLCanvasElement) {
   async function init() {
     const sector = await loadSector('muelle-costanera', request.signal)
     if (request.signal.aborted) return
-    const renderer = engine = new Engine(canvas, true, {}, true)
+    const renderer = engine = new Engine(canvas, true, {}, !mobile())
+    const fit=()=>{
+      if(mobile()){
+        const pixels=canvas.clientWidth*canvas.clientHeight
+        const budget=[650000,1050000,1600000][atmosphereSettings(location.search).tier]!
+        renderer.setHardwareScalingLevel(Math.max(1/devicePixelRatio,Math.sqrt(pixels/budget)))
+      }
+      renderer.resize()
+    }
+    fit()
     const world = createWorld(renderer)
     world.select(sector)
     world.scene.clearColor.set(0,0,0,0)
@@ -63,15 +75,18 @@ export function start(canvas: HTMLCanvasElement) {
     if(request.signal.aborted)return
     await sculpture(world.scene,model,request.signal)
     if(request.signal.aborted)return
+    surfaceDetail(world.scene,atmosphereSettings(location.search).tier)
     const inspect=controls(world.camera,canvas,sector,model)
     const walk=pedestrian(world.scene,canvas,sector.manifest.jugable.xz,request.signal)
     diagnostics(world.scene,sector,model,mode=>{
       walk(mode)
       if(mode!=='explorar') inspect(mode)
     },request.signal)
-    resize = new ResizeObserver(() => renderer.resize())
+    resize = new ResizeObserver(fit)
     resize.observe(canvas)
+    const wardrobe=document.querySelector<HTMLDialogElement>('#wardrobe')!
     renderer.runRenderLoop(() => {
+      if(wardrobe.open)return
       try {
         world.scene.render()
       } catch (error) { fail(error) }

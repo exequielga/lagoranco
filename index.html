@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lago Ranco 3D · Muelle y costanera</title>
 <link rel="icon" href="data:,">
 </head>
@@ -12,26 +12,45 @@
 <small>UTM 18S　/　EPSG:32718</small></header>
 <main>
 <canvas tabindex="0" aria-label="Vista tridimensional de la costanera"></canvas>
+<div id="pad">
+  <div id="stick" aria-label="Movimiento"><i></i></div>
+  <button id="sprint" aria-label="Correr" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M5 19l7-7 7 7"/></svg></button>
+  <div id="tools">
+    <button id="switchCam" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button id="stopGame" aria-label="Pausa"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="tip" hidden></div>
+</div>
 <section id="menu" aria-label="Menú del juego">
 <div class="brand"><svg width="38" height="32" viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 19 13 5l8 10 6-7 9 11M2 23q4-3 9 0t9 0 9 0 8 0M2 29q4-3 9 0t9 0 9 0 8 0"/></svg> <span>LOS RÍOS &nbsp; / &nbsp; CHILE</span></div>
 <div id="actions">
 <div id="homeTitle"><h2>Lago Ranco <sup>3D</sup></h2><p>Muelle y costanera</p></div>
 <h2 id="paused">En pausa</h2>
 <button id="resume" disabled>Preparando sector…</button>
+<button id="customize" disabled>Personaje</button>
 <button id="options">Configuración</button>
 <button id="home">Volver al inicio</button>
 </div>
 <div id="preferences" hidden>
 <h2>Configuración</h2>
+<button id="editPlayer" disabled>Cambiar personaje →</button>
 <label>Cámara<select id="perspective"><option value="third">Tercera persona</option><option value="first">Primera persona</option></select></label>
 <label>Sensibilidad<input id="sensitivity" type="range" min="1" max="5" step=".25" value="2"></label>
+<div id="touchPrefs" hidden>
+<label>Sensibilidad táctil<input id="gain" type="range" min="1" max="6" step=".25" value="3"></label>
+<label>Tamaño<input id="size" type="range" min="85" max="120" value="100"></label>
+<label>Margen lateral<input id="side" type="range" min="3" max="13" value="7"></label>
+<label>Altura<input id="lift" type="range" min="4" max="23" value="9"></label>
+<label>Modo zurdo<input id="lefty" type="checkbox"></label>
+<label>Correr al máximo recorrido<input id="autoRun" type="checkbox"></label>
+</div>
 <label>Calidad gráfica<select id="quality"><option value="bajo">Baja</option><option value="medio">Media</option><option value="alto">Alta</option></select></label>
 <button hidden id="applyQuality">Aplicar y reiniciar</button>
 <button id="full">Pantalla completa</button>
 <button data-view="superficies">Diagnóstico</button>
 <button id="back">Volver</button>
 </div>
-<div id="credit">“Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Pose adaptada &middot; <a id="landCredits" target="_blank" rel="noopener">Cr&eacute;ditos del paisaje</a></div>
+<div id="credit">MakeHuman CC0 · Clips de “Casual Man” · <a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Rig y clips adaptados &middot; <a id="landCredits" target="_blank" rel="noopener">Cr&eacute;ditos del paisaje</a></div>
 
 </section>
 <aside id="keys"><span><b id="look"></b>　 <kbd>WASD</kbd> Mover　 <kbd>Shift</kbd> Correr　 <kbd>C</kbd> Cámara　 <kbd>R</kbd> Volver　 <kbd>Esc</kbd> Pausa　 </span><kbd>H</kbd> Ayuda</aside>
@@ -64,6 +83,24 @@
 </main>
 <footer><div><small>SECTOR 01　 /　 400 × 300 m</small><h2>Muelle y costanera</h2></div>
 <div id="hint"></div><output>Preparando sector…</output></footer>
+<dialog id="wardrobe" aria-labelledby="wardrobeTitle">
+  <div class="studio">
+    <div class="portrait">
+      <canvas id="portrait" tabindex="0" aria-label="Vista previa. Arrastra o usa las flechas para girar"></canvas>
+      <span id="previewStatus" role="status"></span>
+      <small>↔　Arrastra para girar</small>
+    </div>
+    <div class="choices">
+      <small>LAGO RANCO　/　3D</small>
+      <h2 id="wardrobeTitle">Personaje</h2>
+      <div class="profiles"><button data-person="hombre">Masculino</button><button data-person="mujer">Femenino</button></div>
+      <div id="outfit" role="group" aria-label="Ropa"></div>
+      <div id="hair" role="group" aria-label="Cabello"></div>
+      <button id="savePlayer">Guardar cambios</button>
+      <button id="discardPlayer">Cancelar</button>
+    </div>
+  </div>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </body></html>
 
