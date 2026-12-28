@@ -3,7 +3,7 @@ import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import type {Scene} from '@babylonjs/core/scene'
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type {Surface} from './surface'
-import url from '../runtime/yunta.glb?url&no-inline'
+import url from '../.cache/sector/yunta.glb?url&no-inline'
 
 const yaw=Math.atan2(.848,.53),c=Math.cos(yaw),s=Math.sin(yaw)
 function local(x:number,z:number){

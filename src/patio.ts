@@ -1,10 +1,11 @@
+import {Mesh} from '@babylonjs/core/Meshes/mesh'
 ﻿import {LoadAssetContainerAsync} from '@babylonjs/core/Loading/sceneLoader'
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import type {Scene} from '@babylonjs/core/scene'
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import patio from '../runtime/patio.json'
-import url from '../runtime/patio.glb?url&no-inline'
+import url from '../.cache/sector/patio.glb?url&no-inline'
 
 const {anchor,yaw,level,slope,platform}=patio
 const c=Math.cos(yaw),s=Math.sin(yaw)
@@ -56,9 +57,25 @@ export async function installPatio(scene:Scene,signal:AbortSignal){
   container.addAllToScene()
   const sun=scene.getLightByName('Sol costanera')!
   const shadow=sun.getShadowGenerator() as ShadowGenerator|null
+  const batches=new Map<PBRMaterial,Mesh[]>(),parts:Mesh[]=[]
   for(const m of container.meshes){
-    if(!m.getTotalVertices())continue
+    if(!(m instanceof Mesh)||!m.getTotalVertices())continue
     m.parent=null
+    m.rotationQuaternion=null
+    m.checkCollisions=m.name.startsWith('Base')||m.name.startsWith('Cercha')||m.name.endsWith('Teja')
+    const mat=m.material as PBRMaterial
+    if(m.checkCollisions||mat.name==='Opal'||mat.needAlphaBlending())parts.push(m)
+    else{
+      if(!batches.has(mat))batches.set(mat,[])
+      batches.get(mat)!.push(m)
+    }
+  }
+  for(const group of batches.values()){
+    const merged=group.length>1?Mesh.MergeMeshes(group,true,true):null
+    if(merged)parts.push(merged)
+    else parts.push(...group)
+  }
+  for(const m of parts){
     m.position.set(...atPatio(0,0))
     m.rotationQuaternion=null
     m.rotation.y=yaw
@@ -68,7 +85,6 @@ export async function installPatio(scene:Scene,signal:AbortSignal){
     m.isPickable=false
     sun.includedOnlyMeshes.push(m)
     m.receiveShadows=true
-    m.checkCollisions=m.name.startsWith('Base')||m.name.startsWith('Cercha')||m.name.endsWith('Teja')
     const mat=m.material as PBRMaterial
     if(mat.name==='Opal')mat.needDepthPrePass=false
     else shadow?.addShadowCaster(m,false)

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import './scripts/sector-assets.mjs'
 
 export default defineConfig({
   publicDir: false,

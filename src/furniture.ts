@@ -1,6 +1,7 @@
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import {CreateTube} from '@babylonjs/core/Meshes/Builders/tubeBuilder'
-import {Vector3} from '@babylonjs/core/Maths/math.vector'
+import '@babylonjs/core/Meshes/thinInstanceMesh'
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector'
 import {groundIndex} from './player/controller'
 import park from '../runtime/parque.json'
 import bay from '../runtime/ensenada.json'
@@ -12,7 +13,7 @@ import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import type {Scene} from '@babylonjs/core/scene'
 import type {Surface} from './surface'
-import url from '../runtime/mobiliario.glb?url&no-inline'
+import url from '../.cache/sector/mobiliario.glb?url&no-inline'
 import inventory from '../runtime/mobiliario.json'
 
 export function furnitureContacts(scene:Scene,s:Surface){
@@ -110,15 +111,18 @@ export async function furniture(scene:Scene,s:Surface,signal:AbortSignal){
     sun.includedOnlyMeshes.push(part)
     const matches=contacts.filter(c=>c.item.modelo===model&&c.item.id!=='banca-1')
     if(!matches.length)throw Error('Modelo sin inventario '+part.name)
-    matches.forEach(({item,x,y,z,angle},i)=>{
-      const mesh=i?part.createInstance(item.id+'-'+part.name):part
-      mesh.position.set(x,y,z)
-      mesh.rotationQuaternion=null
-      mesh.rotation.y=angle
-      mesh.isPickable=false
-      mesh.freezeWorldMatrix()
-      shadow?.addShadowCaster(mesh,false)
+    // Los contactos individuales siguen siendo los responsables de la interacción.
+    const matrices=new Float32Array(matches.length*16)
+    matches.forEach(({x,y,z,angle},i)=>{
+      Matrix.RotationY(angle).setTranslationFromFloats(x,y,z).copyToArray(matrices,i*16)
     })
+    part.rotationQuaternion=null
+    part.rotation.setAll(0)
+    part.position.setAll(0)
+    part.isPickable=false
+    part.computeWorldMatrix(true)
+    part.thinInstanceSetBuffer('matrix',matrices,16)
+    part.freezeWorldMatrix()
+    shadow?.addShadowCaster(part,false)
   }
 }
-

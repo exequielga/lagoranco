@@ -5,7 +5,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
 import type {Scene} from '@babylonjs/core/scene'
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import spec from '../runtime/muelle2.json'
-import url from '../runtime/muelle2.glb?url&no-inline'
+import url from '../.cache/sector/muelle2.glb?url&no-inline'
 
 export function secondaryContacts(scene:Scene){
   const deck=scene.getMeshByName('P05:'+spec.id)!

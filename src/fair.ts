@@ -3,7 +3,7 @@ import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import type {Scene} from '@babylonjs/core/scene'
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type {Surface,Point} from './surface'
-import url from '../runtime/feria.glb?url&no-inline'
+import url from '../.cache/sector/feria.glb?url&no-inline'
 import spec from '../runtime/feria.json'
 
 const {origin,level,yaw}=spec

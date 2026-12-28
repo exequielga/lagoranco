@@ -3,11 +3,16 @@ import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial'
 import {MirrorTexture} from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import {Plane} from '@babylonjs/core/Maths/math.plane'
-import {Vector2,Vector3} from '@babylonjs/core/Maths/math.vector'
+import {Matrix,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector'
+import {Frustum} from '@babylonjs/core/Maths/math.frustum'
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color'
 import {Scene} from '@babylonjs/core/scene'
 import type {DirectionalLight} from '@babylonjs/core/Lights/directionalLight'
 import type {Mesh} from '@babylonjs/core/Meshes/mesh'
+
+export function mirrorSize(limit:number,width:number,height:number){
+  return Math.min(limit,Math.max(256,64*Math.ceil(Math.max(width,height)/64)))
+}
 
 export function atmosphereSettings(query:string){
   const p=new URLSearchParams(query),quality=p.get('calidad')||(mobile()?'bajo':'medio')
@@ -18,7 +23,8 @@ export function atmosphereSettings(query:string){
   }
   const a=angle('azimut',294,0,360),h=angle('altura',31,5,85)
   const sun=new Vector3(Math.sin(a)*Math.cos(h),Math.sin(h),Math.cos(a)*Math.cos(h))
-  return {tier,sun,resolution:[0,384,768][tier]!}
+  // Redimensionar después de crear el generador sustituye el mapa y su caché.
+  return {tier,sun,resolution:[0,384,768][tier]!,shadowSize:tier===0?1024:2048}
 }
 
 const common=`
@@ -158,25 +164,72 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
       light.position=sun.scale(offset).addInPlaceFromFloats(x,0,z)
       light.diffuse.set(1,.936,.842)
       light.specular.copyFrom(light.diffuse)
-      if(!tier)light.getShadowGenerator()?.getShadowMap()?.resize(1024)
     }
     if(!resolution)return
-    const reflection=new MirrorTexture('Reflejo lacustre',resolution,scene,false)
+    // El oleaje y el cielo siguen animándose en el shader aun con el espejo en reposo.
+    const engine=scene.getEngine()
+    const size=()=>mirrorSize(resolution,engine.getRenderWidth(),engine.getRenderHeight())
+    const reflection=new MirrorTexture('Reflejo lacustre',size(),scene,false)
     reflection.mirrorPlane=new Plane(0,-1,0,0)
     reflection.clearColor=new Color4(0,0,0,0)
-    reflection.renderList=scene.meshes.filter(m=>m!==lake&&m!==dome&&m.name!=='P08B pasto'&&m.isVisible&&m.getTotalVertices()>0&&
-      (tier===2||!m.name.startsWith('P05:')||m.name==='P05:playa'))
-    // En medio, conservar el reflejo estÃ¡tico hasta que cambie la cÃ¡mara.
-    if(tier===1){
-      let frame=0,last=''
-      scene.onBeforeRenderObservable.add(()=>{
-        const camera=scene.activeCamera!
-        const key=camera.getViewMatrix().m.join(',')+':'+camera.getProjectionMatrix().m.join(',')
-        if(frame++<5||key!==last)reflection.resetRefreshCounter()
-        last=key
-      })
-      reflection.refreshRate=0
-    }
+    // En Babylon 9.40 el modo de pasada única fuerza isReady(true) sobre
+    // los LOD instanciados. Usar la ruta normal y rearmar solo al invalidar.
+    reflection.refreshRate=Number.MAX_SAFE_INTEGER
+    reflection.renderList=[]
+    const previous=Matrix.Identity(),projection=Matrix.Identity(),eye=Vector3.Zero()
+    const planes=Frustum.GetPlanes(previous)
+    let lastCamera:typeof scene.activeCamera=null
+    let dirty=true,skipped=false,visible=false,warmup=4
+    scene.onNewMeshAddedObservable.add(()=>{dirty=true})
+    scene.onMeshRemovedObservable.add(()=>{dirty=true})
+    scene.onBeforeRenderObservable.add(()=>{
+      const camera=scene.activeCamera!
+      const view=camera.getViewMatrix(),lens=camera.getProjectionMatrix()
+      const width=size()
+      if(width!==reflection.getSize().width){
+        reflection.resize(width)
+        dirty=true
+      }
+      const position=camera.globalPosition
+      const jump=dirty||camera!==lastCamera||!projection.equals(lens)||warmup>0
+      if(warmup>0)warmup--
+      const travel=Vector3.DistanceSquared(eye,position)
+      let rotation=0
+      for(let i=0;i<11;i++)rotation=Math.max(rotation,Math.abs(view.m[i]!-previous.m[i]!))
+      if(!jump&&travel===0&&rotation===0)return
+      // Agrupar movimientos subpíxel como máximo un cuadro. Nunca retrasar un cambio de cámara.
+      if(!jump&&!skipped&&travel<(tier===1?.0004:.000016)&&rotation*width<(tier===1?.8:.25)){
+        skipped=true
+        return
+      }
+      skipped=false;dirty=false;lastCamera=camera
+      previous.copyFrom(view);projection.copyFrom(lens);eye.copyFrom(position)
+      Frustum.GetPlanesToRef(camera.getTransformationMatrix(),planes)
+      const waterVisible=lake.isInFrustum(planes)&&eye.y<218
+      if(!waterVisible&&!visible&&!jump)return
+      visible=waterVisible
+      const list=reflection.renderList!
+      let count=0
+      if(visible){
+        // Reflejar los planos de recorte sobre y=0, sin modificar la cámara principal.
+        for(const plane of planes)plane.normal.y*=-1
+        const pixels=width*Math.max(lens.m[0]!,lens.m[5]!)
+        for(const m of scene.meshes){
+          if(m===lake||m===dome||m.isBlocked||!m.isVisible||m.visibility<=0||!m.isEnabled()||!m.getTotalVertices())continue
+          if(m.name==='P08B pasto'||m.name==='Sombra del jugador'||m.name==='Lago exterior OSM'||m.name==='Relieve GLO-30')continue
+          if(tier===1&&m.name.startsWith('P05:')&&m.name!=='P05:playa')continue
+          const bounds=m.getBoundingInfo(),box=bounds.boundingBox
+          if(box.maximumWorld.y<=0||!bounds.isInFrustum(planes))continue
+          const {centerWorld:c,radiusWorld:r}=bounds.boundingSphere
+          const distance=Math.hypot(c.x-eye.x,c.y+eye.y,c.z-eye.z)
+          if(distance-r>218||r*pixels<(tier===1?2:1)*distance)continue
+          list[count++]=m
+        }
+      }
+      if(!count&&!list.length&&!jump)return
+      list.length=count
+      reflection.resetRefreshCounter()
+    })
     scene.customRenderTargets.push(reflection)
     lakeMat.setTexture('mirrorMap',reflection)
   })

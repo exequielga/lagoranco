@@ -1,3 +1,6 @@
+import {Frustum} from '@babylonjs/core/Maths/math.frustum'
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector'
+import {BoundingBox} from '@babylonjs/core/Culling/boundingBox'
 import park from '../runtime/parque.json'
 import url from '../runtime/entorno.bin?url&no-inline'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
@@ -36,7 +39,8 @@ export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:st
     data.positions=p
     data.indices=faces
     const mesh=new Mesh(water?'Lago exterior OSM':'Relieve GLO-30',scene)
-    data.applyToMesh(mesh)
+    data.applyToMesh(mesh,!water)
+    if(!water)sectorCull(mesh,p,faces)
     mesh.isPickable=false
     mesh.freezeWorldMatrix()
     const mat=new ShaderMaterial(mesh.name,scene,{
@@ -82,4 +86,56 @@ export async function region(scene:Scene,s:Surface,signal:AbortSignal){
   if(!response.ok)throw Error('No se pudo cargar el relieve regional')
   const bytes=await response.arrayBuffer()
   if(!signal.aborted)regionalMeshes(scene,s,bytes,location.search)
+}
+
+// Un solo dibujo para el relieve. La caja incluye las caras que cruzan el límite.
+function sectorCull(mesh:Mesh,p:Float32Array,faces:Uint32Array){
+  const tiles=new Map<number,number[]>()
+  for(let i=0;i<faces.length;i+=3){
+    const a=faces[i]!,b=faces[i+1]!,c=faces[i+2]!
+    if(a===b||b===c||a===c)continue
+    const x=p[3*a]!,z=p[3*a+2]!
+    const size=Math.hypot(x,z)<6000?512:3072
+    const key=Math.floor(x/size)*4096+Math.floor(z/size)+(size===512?1e7:0)
+    let tile=tiles.get(key)
+    if(!tile)tiles.set(key,tile=[])
+    tile.push(a,b,c)
+  }
+  const groups=Array.from(tiles.values(),indices=>{
+    const min=new Vector3(Infinity,Infinity,Infinity),max=min.negate()
+    for(const i of indices){
+      min.minimizeInPlaceFromFloats(p[i*3]!,p[i*3+1]!,p[i*3+2]!)
+      max.maximizeInPlaceFromFloats(p[i*3]!,p[i*3+1]!,p[i*3+2]!)
+    }
+    return {box:new BoundingBox(min,max),indices:new Uint32Array(indices),visible:false}
+  })
+  const active=new Uint32Array(faces.length),last=Matrix.Zero(),planes=Frustum.GetPlanes(Matrix.Identity())
+  let first=true
+  const scene=mesh.getScene()
+  const observer=scene.onBeforeRenderObservable.add(()=>{
+    const camera=scene.activeCamera
+    if(!camera)return
+    camera.getViewMatrix()
+    camera.getProjectionMatrix()
+    const transform=camera.getTransformationMatrix()
+    if(last.equals(transform))return
+    last.copyFrom(transform)
+    Frustum.GetPlanesToRef(transform,planes)
+    let changed=first
+    first=false
+    for(const g of groups){
+      const visible=g.box.isInFrustum(planes)
+      if(g.visible!==visible)changed=true
+      g.visible=visible
+    }
+    if(!changed)return
+    let count=0
+    for(const g of groups)if(g.visible){
+      active.set(g.indices,count)
+      count+=g.indices.length
+    }
+    mesh.isVisible=count>0
+    if(count)mesh.updateIndices(active.subarray(0,count))
+  })
+  mesh.onDisposeObservable.addOnce(()=>observer.remove())
 }

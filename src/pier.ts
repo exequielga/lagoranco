@@ -5,10 +5,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import {atmosphereSettings} from './environment'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import pier from '../runtime/muelle.json'
-import url from '../runtime/muelle.glb?url&no-inline'
+import url from '../.cache/sector/muelle.glb?url&no-inline'
 
 export function replacePlatform(scene:Scene){
   // La madera P05 contiene dos accesos desconectados. Conservar el secundario.
@@ -72,7 +73,7 @@ export async function installPier(scene:Scene,signal:AbortSignal){
   const bounce=new DirectionalLight('Luz difusa del lago',new Vector3(.68,.12,.14),scene)
   bounce.intensity=.45
   bounce.includedOnlyMeshes=container.meshes
-  const shadows=new ShadowGenerator(2048,sun)
+  const shadows=new ShadowGenerator(atmosphereSettings(location.search).shadowSize,sun)
   shadows.usePercentageCloserFiltering=true
   shadows.filteringQuality=ShadowGenerator.QUALITY_MEDIUM
   shadows.normalBias=.016

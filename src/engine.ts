@@ -1,3 +1,4 @@
+import './sectorAssets'
 import {parkDetails} from './park'
 import {railway} from './railway'
 import {mobile} from './player/touch'

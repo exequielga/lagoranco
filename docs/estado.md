@@ -362,3 +362,65 @@ Paseo, barandas, cruces y muelle chico unidos en cota visual local 3,02 m, indep
 Corredor de 349 m de eje desde P08H hasta el acceso, con circulación limitada a los nuevos pavimentos y césped en la ampliación. Vereda, estacionamientos, mirador con alcorques, explanada, arco, caseta, cerco y comienzo del camino de ripio. Mapa entre los muelles, mobiliario instanciado, basureros, palmeras y paso entre el balneario y la senda del patio. Se conserva la plataforma del sauce. Posiciones y cartelería aproximadas según registro de evidencias.
 
 49 pruebas correctas, incluido el recorrido del controlador por el mirador hasta el arco sobre la malla de suelo. Typecheck y build correctos con advertencia de tamaño del paquete. Revisión visual en Edge de escritorio en calidad baja. Vistas portal, mirador, mapa, enlacePlaya y parqueEste en datos/revision. Sin medición en móvil físico. Pendiente aprobación visual.
+
+## Auditoría gráfica · Babylon.js 9.40.0
+
+[Diagnóstico, mediciones y prioridades](auditoria-grafica.md). En revisionPie con Edge WebGL 2 y SwiftShader, las dos sombras de calidad baja repitieron 122 dibujos por cuadro de 273. En medio permanecieron en caché con cámara fija. Se detectaron 7 155 728 bytes repetidos en imágenes incrustadas en los siete GLB del escenario. Pendientes tiempos de GPU física, pruebas térmicas y ciclos prolongados de memoria. Solo documentación, sin cambios de renderizado ni escenario.
+
+## P12E.2 · Caché de sombras en bajo
+
+Babylon.js 9.40.0. La costanera y el muelle crean sus mapas con la resolución definitiva antes de configurar la caché. Se elimina el redimensionamiento posterior que recreaba los destinos. Se conservan 1024 px en bajo, 2048 en medio y alto, filtros y sombra de contacto independiente.
+
+Edge WebGL 2 con SwiftShader, revisionPie, calidad baja, ventana 640 × 360, búfer 640 × 190. Tras nueve cuadros de calentamiento se midieron 60 cuadros fijos por versión. Cada mapa pasó de 60 repintados a cero. Las llamadas de dibujo bajaron de 273 a 151 por cuadro (−44,7 %), los triángulos enviados de 652 527 a 444 327. En tercera persona, ocho cuadros de marcha mostraron ocho posiciones distintas de la malla de sombra activa y cero repintados estáticos. Sin conclusión sobre FPS, pues la segunda medición coincidió con las pruebas y usó rasterización por software.
+
+49 pruebas correctas, incluida resolución por perfil. Typecheck y build correctos.
+
+## P12E.3 · Reflejos del lago
+
+Babylon.js 9.40.0. Espejo limitado al volumen reflejado de cámara, alcance del shader (218 m), altura, visibilidad y tamaño proyectado. Se excluyen cielo, agua exterior, relieve regional, césped fino y contacto del jugador. El shader continúa animando oleaje, Fresnel y cielo. Bajo sigue sin espejo. Medio y alto ajustan el lado en escalones de 64 px con topes de 384 y 768 px. Se agrupan movimientos mínimos hasta un cuadro y se actualiza al cambiar de cámara, proyección, resolución o inventario. La pasada normal rearmada a demanda evita el oscurecimiento observado con la comprobación completa de LOD de la pasada única en el sauce.
+
+Edge WebGL 2, SwiftShader, ventana 640 × 360 y búfer 640 × 190. Comparativa visual y contadores en alto, espejo de 768 antes y 640 después. Por vista, cuatro cuadros de estabilización, cinco fijos y seis avanzando 8 cm en X y girando 0,004 rad por cuadro. Medias de llamadas por cuadro.
+
+| Vista | Total fijo antes → después | Total móvil antes → después | Solo espejo en movimiento antes → después |
+|---|---:|---:|---:|
+| Muelle principal | 276 → 89 | 275,5 → 170,2 | 187 → 81,7 |
+| Muelle chico hacia el principal | 331 → 146 | 331 → 276,3 | 185 → 130,3 |
+| Playa | 340 → 153 | 340 → 257 | 187 → 104 |
+| Mirador | 391 → 187 | 391 → 202 | 204 → 15 |
+| Aérea | 350 → 173 | 350 → 344 | 177 → 171 |
+
+Alto, cinco vistas. Repintados fijos del espejo de 25 a 0 y en movimiento se mantienen 30 de 30. Media en movimiento de 337,5 a 249,9 llamadas totales y de 188 a 100,4 del espejo. Triángulos del espejo de 509 051 a 164 574 por cuadro. Tiempo de reloj entre eventos de enlace y desenlace del espejo de 3,93 a 2,58 ms, sin incluir selección previa ni medir GPU física. La mejora aérea en movimiento es menor. Medio, ambos muelles a 384 px, cero repintados fijos y llamadas medias del espejo en movimiento de 163 a 88. Sin repintados de sombras estáticas en las muestras. Muestras breves, sin extrapolar FPS a dispositivos físicos.
+
+50 pruebas, typecheck y build correctos.
+
+## P12E.4 · Imágenes compartidas del sector
+
+Vite ejecuta scripts/sector-assets.mjs al iniciar desarrollo, pruebas y compilación. A partir de los siete GLB completos de runtime crea derivados en .cache/sector con PNG externos deduplicados por SHA-256. Reiniciar Vite al regenerar los originales. Se mantienen los GLB fuente porque los generadores de otros modelos leen sus imágenes. En la distribución se incluyen únicamente los derivados de estos siete modelos y los PNG compartidos. Sin imágenes nuevas ni cambios de licencia.
+
+src/sectorAssets.ts comparte las solicitudes por escena, permite reintentar fallos y cancela pendientes y vacía la caché al liberar la escena. Babylon.js 9.40.0 comparte InternalTexture por URI y gestiona las referencias. Los 54 materiales de los siete modelos difieren tras normalizar las referencias de imagen. No se fusionaron por nombre. Se mantienen las vistas de textura independientes para alfa, intensidad de normales y demás ajustes PBR.
+
+| Medida del sector | Antes | Después |
+|---|---:|---:|
+| Solicitudes en frío | 7 GLB | 7 GLB y 19 PNG |
+| Bytes de contenido | 20 422 540 | 13 261 704 |
+| Bytes transferidos según Resource Timing | 20 424 640 | 13 269 504 |
+| Imágenes almacenadas / contenidos únicos | 63 / 19 | 19 / 19 |
+| Texeles de nivel base | 9 289 728 | 2 867 200 |
+| Memoria estimada RGBA8 con mipmaps | 47,25 MiB | 14,58 MiB |
+
+Edge con SwiftShader, perfil limpio, calidad media, 840 × 490, revisionPie. Misma descarga final en desarrollo y vista previa de producción, una petición por PNG. Ahorro de 7 155 728 bytes de imágenes repetidas. Caché interna del motor para la escena completa de 135 a 91 texturas, 241 vistas y 93 materiales PBR en ambos casos. El total de texeles base del motor disminuyó en 6 422 528, coincidente con los PNG eliminados. La estimación no mide VRAM física ni memoria total del proceso.
+
+Comparación visual de ambos muelles y sauce, patio y playa, entorno de feria y yunta sin regresiones apreciables. P12E.2 y P12E.3 sin cambios. Nueva prueba de igualdad binaria de imágenes, geometría, UV, normales e índices y conservación de parámetros PBR. En la primera ejecución falló también una prueba de audio por recuento de reproducciones. Pasó al repetir la suite sin modificar audio. Resultado final de 51 pruebas, typecheck y build correctos.
+
+## P12E.5 — Geometría por sectores
+
+Thin Instances para palmeras y mobiliario con contactos separados. Fusión de piezas opacas compatibles del patio por material, excluyendo colisiones. Relieve con cajas por sector y un dibujo de caras visibles, sin índices degenerados repetidos dentro de una cara. Césped con búfer reutilizable y transición gradual a 10/20/30 m según perfil. Sin cambios en fuentes, licencias, P12E.2–4 ni controles.
+
+Edge SwiftShader, calidad media, revisionPie. Medias antes → después en muelle principal, chico, playa, mirador y aérea. Por vista, 5 cuadros de estabilización, 8 fijos y 10 con desplazamiento de 0,22 m y giro de 0,009 rad por cuadro.
+
+| Cámara | Llamadas/cuadro | Triángulos activos/cuadro | ms/cuadro |
+|---|---:|---:|---:|
+| Fija | 148,8 → 129,2 | 433592 → 317808 | 441,4 → 411,4 |
+| Móvil | 233,2 → 202,3 | 587698 → 506221 | 451,4 → 426,6 |
+
+Cinco pares de capturas sin diferencias visuales relevantes. Sin repintados de sombra estática durante las muestras. Reflejos solo en movimiento. Tiempos orientativos por software, sin medición en móvil físico. 51 pruebas, typecheck y build correctos.

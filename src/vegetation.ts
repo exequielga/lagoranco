@@ -17,7 +17,7 @@ import type {Surface} from './surface'
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import inventory from '../runtime/vegetacion.json'
-import url from '../runtime/vegetacion.glb?url&no-inline'
+import url from '../.cache/sector/vegetacion.glb?url&no-inline'
 
 const grove=park.trees.map(([x,y,z,,scale],i)=>({
   xz:[x!,z!],base:y!,id:'bosque-'+i,modelo:'parque',escala:scale!,radio_m:.32*scale!
@@ -101,18 +101,39 @@ function lawn(scene:Scene,tier:number){
   mat.disableLighting=true;mat.emissiveColor.set(.83,.88,.75);mat.backFaceCulling=false
   tuft.material=mat;tuft.isPickable=false
   const rest=pos.slice(),radius=[1,2,3][tier]!
-  let prev=-1,time=0
+  const previous=new Vector3(Infinity,Infinity,Infinity)
+  let time=0,buffer=new Float32Array(0)
+  // Atenuar cada mata antes de salir del radio, incluso en vuelos verticales.
+  tuft.alwaysSelectAsActiveMesh=true
   scene.onBeforeRenderObservable.add(()=>{
-    const {x,z}=scene.activeCamera!.position,id=key(x,z)
-    if(prev!==id){
-      prev=id
-      const list:number[]=[]
+    const eye=scene.activeCamera!.position
+    if(Vector3.DistanceSquared(previous,eye)>.04){
+      previous.copyFrom(eye)
+      const id=key(eye.x,eye.z),limit=radius*10
+      let used=0
+      const old=buffer
       for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
         const group=blocks.get(id+i*1024+j)
-        if(group)list.push(...group)
+        if(!group)continue
+        for(let k=0;k<group.length;k+=16){
+          const d2=(group[k+12]!-eye.x)**2+(group[k+13]!-eye.y)**2+(group[k+14]!-eye.z)**2
+          if(d2>=limit*limit)continue
+          const t=Math.min(1,(1-Math.sqrt(d2)/limit)*3)
+          const scale=t*t*(3-2*t)
+          if(used===buffer.length){
+            const next=new Float32Array(Math.max(4096,used*2))
+            next.set(buffer)
+            buffer=next
+          }
+          for(let n=0;n<16;n++)buffer[used++]=group[k+n]!*(n<12?scale:1)
+        }
       }
-      tuft.isVisible=list.length>0
-      if(list.length)tuft.thinInstanceSetBuffer('matrix',new Float32Array(list),16)
+      tuft.isVisible=used>0
+      if(used){
+        if(old!==buffer)tuft.thinInstanceSetBuffer('matrix',buffer,16,false)
+        tuft.thinInstanceCount=used/16
+        if(old===buffer)tuft.thinInstanceBufferUpdated('matrix')
+      }
     }
     if(!tuft.isVisible||!tier)return
     time+=scene.getEngine().getDeltaTime()*.001
@@ -125,12 +146,12 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
   if(signal.aborted){container.dispose();return}
   container.addAllToScene()
   trunks(scene,s)
-  const {tier}=atmosphereSettings(location.search)
+  const {tier,shadowSize}=atmosphereSettings(location.search)
   lawn(scene,tier)
   const sun=scene.getLightByName('Sol costanera') as DirectionalLight
   sun.position.set(591,152,535)
   sun.shadowMinZ=10;sun.shadowMaxZ=450
-  const shadow=new ShadowGenerator(2048,sun)
+  const shadow=new ShadowGenerator(shadowSize,sun)
   palms(scene,s,sun,shadow)
   shadow.bias=.0003;shadow.normalBias=.035
   shadow.usePercentageCloserFiltering=true
@@ -237,12 +258,14 @@ function palms(scene:Scene,s:Surface,sun:DirectionalLight,shadow:ShadowGenerator
     mat.backFaceCulling=false;mat.twoSidedLighting=true;mat.specularColor.set(.03,.03,.03)
     base.material=mat
     sun.includedOnlyMeshes.push(base)
+    const matrices=new Float32Array(palmsXZ.length*16)
     palmsXZ.forEach(([x,z],i)=>{
-      const tree=i?base.createInstance(base.name+i):base
-      tree.position.set(x!,i>=road.palmas.length?3.02+(base===stem?1.4:0):s.height(x!,z!)+(base===stem?1.4:0),z!)
-      tree.rotation.y=i*1.9
-      tree.isPickable=false
-      shadow.addShadowCaster(tree,false)
+      const y=i>=road.palmas.length?3.02:s.height(x!,z!)
+      Matrix.RotationY(i*1.9).setTranslationFromFloats(x!,y+(base===stem?1.4:0),z!).copyToArray(matrices,i*16)
     })
+    base.thinInstanceSetBuffer('matrix',matrices,16)
+    base.isPickable=false
+    base.freezeWorldMatrix()
+    shadow.addShadowCaster(base,false)
   }
 }
