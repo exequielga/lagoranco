@@ -1,9 +1,14 @@
-import {mobile} from './player/touch'
+import {windTime} from './leafWind'
+import {waterSurface} from './waterSurface'
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import {CubeTexture} from '@babylonjs/core/Materials/Textures/cubeTexture'
+import environmentUrl from '../runtime/tarde.env?url&no-inline'
+import {graphics,initialLevel,mirrorLimits,shadowSizes} from './quality'
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial'
 import {MirrorTexture} from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import {Plane} from '@babylonjs/core/Maths/math.plane'
-import {Matrix,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector'
+import {Matrix,Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector'
 import {Frustum} from '@babylonjs/core/Maths/math.frustum'
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color'
 import {Scene} from '@babylonjs/core/scene'
@@ -15,8 +20,8 @@ export function mirrorSize(limit:number,width:number,height:number){
 }
 
 export function atmosphereSettings(query:string){
-  const p=new URLSearchParams(query),quality=p.get('calidad')||(mobile()?'bajo':'medio')
-  const tier=quality==='bajo'?0:quality==='alto'?2:1
+  const p=new URLSearchParams(query),level=initialLevel(query)
+  const tier=Math.min(2,level)
   function angle(key:string,fallback:number,min:number,max:number){
     const n=Number(p.get(key)||fallback)
     return Math.min(max,Math.max(min,Number.isFinite(n)?n:fallback))*Math.PI/180
@@ -24,7 +29,74 @@ export function atmosphereSettings(query:string){
   const a=angle('azimut',294,0,360),h=angle('altura',31,5,85)
   const sun=new Vector3(Math.sin(a)*Math.cos(h),Math.sin(h),Math.cos(a)*Math.cos(h))
   // Redimensionar después de crear el generador sustituye el mapa y su caché.
-  return {tier,sun,resolution:[0,384,768][tier]!,shadowSize:tier===0?1024:2048}
+  return {tier,sun,resolution:mirrorLimits[level]!,shadowSize:shadowSizes[level]!}
+}
+
+// La dirección ENU alimenta cielo, agua, sombras y el perfil de luz diurna.
+// El disco solar se evalúa con las luces directas, sin duplicarlo en el HDR.
+export function daylight(sun:Vector3){
+  const high=Math.min(1,Math.max(0,sun.y*1.65))
+  return {
+    tint:new Color3(1,.77+.19*high,.57+.32*high),
+    direct:.72+.91*high,
+    indirect:.15+.19*high,
+    exposure:1.035-.045*high,
+    rotation:-66*Math.PI/180-Math.atan2(sun.x,sun.z)
+  }
+}
+
+function illuminate(scene:Scene,sun:Vector3){
+  const light=daylight(sun)
+  const ambient=scene.getLightByName('ambiente')
+  if(ambient){
+    ambient.diffuse.set(.82,.91,1)
+    ambient.intensity=scene.environmentTexture ? .4 : .68
+  }
+  scene.environmentIntensity=light.indirect
+  scene.imageProcessingConfiguration.exposure=light.exposure
+  scene.imageProcessingConfiguration.contrast=1.035
+  const bounce=scene.getLightByName('Luz difusa del lago')
+  if(bounce){
+    bounce.diffuse.set(.67,.84,1)
+    bounce.specular.set(0,0,0)
+    bounce.intensity=.22
+  }
+  for(const [name,x,z,offset,gain] of [['Sol costanera',620,365,248,1],['Luz muelle',623,427,110,1.42]] as const){
+    const lamp=scene.getLightByName(name) as DirectionalLight|null
+    if(!lamp)continue
+    lamp.direction=sun.negate()
+    lamp.position=sun.scale(offset).addInPlaceFromFloats(x,0,z)
+    lamp.intensity=light.direct*gain
+    lamp.diffuse.copyFrom(light.tint)
+    lamp.specular.copyFrom(light.tint)
+  }
+}
+
+// En perfiles económicos el hemisferio aproxima la irradiancia en superficies
+// mates. El mismo cubo permanece residente al cambiar el alcance del IBL.
+function installRadiance(scene:Scene,sun:Vector3){
+  let failed=false,previous=-1
+  const cube=new CubeTexture(environmentUrl,scene,{
+    prefiltered:true,forcedExtension:'.env',
+    onError:()=>{failed=true;previous=-1}
+  })
+  cube.rotationY=daylight(sun).rotation
+  scene.onBeforeRenderObservable.add(()=>{
+    const level=graphics.level
+    if(previous===level)return
+    previous=level
+    const full=!failed&&level>=2
+    scene.environmentTexture=full?cube:null
+    const ambient=scene.getLightByName('ambiente')
+    if(ambient)ambient.intensity=full ? .4 : .68
+    for(const m of scene.materials){
+      if(!(m instanceof PBRMaterial)||m.reflectionTexture&&m.reflectionTexture!==cube)continue
+      const glossy=(m.metallic??0)>.1||(m.roughness??1)<(level===0?.42:.65)
+      const texture=!failed&&!full&&glossy?cube:null
+      if(m.reflectionTexture!==texture)m.reflectionTexture=texture
+    }
+  })
+  return cube
 }
 
 const common=`
@@ -46,6 +118,7 @@ float field(vec2 x){
 vec3 horizon(float depression){
   return mix(vec3(.64,.766,.85),vec3(.124,.316,.482),1.-exp(-18.*depression));
 }
+uniform float detail;
 const vec3 haze=vec3(.81,.883,.924);
 vec3 sky(vec3 r){
   float y=max(r.y,0.),c=max(dot(r,sun),0.);
@@ -53,8 +126,10 @@ vec3 sky(vec3 r){
   air+=vec3(1.,.77,.46)*(.23*pow(c,9.)+.58*pow(c,260.)+2.*smoothstep(.9998,.99999,c));
   vec2 q=r.xz*1.65/(y+.075)+vec2(.003*time,3.2);
   float f=0.,amp=.54;
-  for(int i=0;i<OCTAVES;i++){
-    f+=amp*field(q);
+  for(int i=0;i<8;i++){
+    float weight=clamp(min(8.,3.+2.*detail)-float(i),0.,1.);
+    if(weight<=0.)break;
+    f+=weight*amp*field(q);
     q=mat2(1.66,1.21,-1.21,1.66)*q+7.13;
     amp*=.49;
   }
@@ -72,59 +147,94 @@ varying vec3 p;
 void main(){p=position;gl_Position=worldViewProjection*vec4(position,1.);}
 `
 const water=`
-uniform vec2 viewport,limits;
-#if TIER > 0
-uniform sampler2D mirrorMap;
-#endif
+uniform vec2 viewport;
+uniform vec4 limits;
+uniform vec3 contactBounds;
+uniform sampler2D mirrorMap,bedMap;
+uniform samplerCube lakeEnv;
+uniform mat4 skyRotation;
+uniform float encoding;
+
+vec3 radiance(vec3 dir){
+  if(encoding<0.)return sky(dir);
+  vec4 sampleHDR=textureCube(lakeEnv,mat3(skyRotation)*dir);
+  vec3 light=sampleHDR.rgb;
+  if(encoding>.5)light=pow(light,vec3(2.2))/max(sampleHDR.a,.0039);
+  return sqrt(light/(.93+.52*light));
+}
+
 void main(){
-  if(shore(p.z)<=p.x)discard;
+  if(p.x>=limits.x&&p.x<=limits.z&&p.z>=limits.w&&p.z<=limits.y&&shore(p.z)<=p.x)discard;
+  float range=distance(eye,p);
+  vec3 distant=mix(vec3(.12,.32,.47),vec3(.65,.78,.89),1.-exp(-range*.00011));
+  if(range>218.){gl_FragColor=vec4(distant,1.);return;}
   float dist=1000.;
   DISTANCES
   vec3 view=normalize(eye-p);
-  float range=distance(eye,p);
   vec2 q=p.xz;
-  // Filtrar las frecuencias que dejan de resolverse en perspectiva.
   float fine=1.-smoothstep(10.,48.,range);
-  vec2 wind=mat2(.84,.54,-.54,.84)*q;
-  vec2 flow=wind+vec2(time*.13,-time*.26);
-  float bend=field(flow*.54)+.4*field(q*.173-time*.08);
-  vec2 slope=.18*(vec2(field(flow*vec2(.9,3.5)+bend),field(flow*vec2(1.4,4.3)-bend))-.5);
-  slope+=.036*vec2(sin(wind.x*1.96+time*1.6+8.*bend),cos(wind.y*3.13-time*1.9+9.*bend));
-  #if TIER > 0
-  slope+=fine*.135*(vec2(field(q*vec2(4.,13.)+time*.71),field(wind*vec2(5.,17.)-time*.86))-.5);
-  #endif
-  slope+=.045*vec2(sin(wind.y*1.7+bend*3.+time*1.5),cos(wind.x*.73+time*1.2+bend));
-  slope*=1.-.95*smoothstep(13.,105.,range);
+  float gust=.64+.36*sin(.71*time-dot(q,vec2(.24,.17)));
+  vec2 wind=mat2(.91,-.41,.41,.91)*q;
+  float bend=field(q*.52-time*.16)+.52*field(q*.19+time*.07);
+  vec2 slope=vec2(.032,.014)*sin(3.72*wind.x-2.8*time+4.*bend)
+            +vec2(-.014,.026)*sin(dot(q,vec2(-3.7,7.1))-4.3*time-3.*bend)
+            +vec2(.017,.019)*sin(dot(q,vec2(10.7,11.9))-5.1*time+7.*bend);
+  vec2 ripple=wind*vec2(6.7,2.6)-time*vec2(1.37,.23);
+  slope+=.105*(vec2(field(ripple+bend),field(ripple.yx*1.31-bend))-.5);
+  if(detail>0.)slope+=min(1.,detail)*fine*.064*(vec2(field(ripple*3.3),field(q*17.+time*.9))-.5);
+  slope*=.55+.65*gust;
+
+  vec2 uvBed=(q-contactBounds.xy)*contactBounds.z;
+  float contact=texture2D(bedMap,uvBed).r*step(max(abs(uvBed.x-.5),abs(uvBed.y-.5)),.5);
+  float wash=sin(dist*8.+time*2.9+bend*4.)*(1.-smoothstep(0.,2.8,dist));
+  float rings=contact*sin(contact*14.+time*3.8+bend*3.);
+  slope+=vec2(.028,-.021)*(wash+rings);
+  slope*=1.-.96*smoothstep(13.,105.,range);
   vec3 normal=normalize(vec3(slope.x,1.,slope.y));
   vec3 reflected=reflect(-view,normal);
-  float fresnel=.035+.80*pow(1.-clamp(dot(view,normal),0.,1.),4.);
-  vec3 env=sky(vec3(reflected.x,abs(reflected.y),reflected.z));
-  #if TIER > 0
-  vec2 uv=gl_FragCoord.xy/viewport+slope*vec2(.087,.226);
-  vec4 objects=texture2D(mirrorMap,clamp(uv,.001,.999));
-  env=mix(env,objects.rgb,objects.a*(.92-.21*fine));
-  #endif
-  float drift=field(q*.052+time*.014);
-  vec3 body=mix(vec3(.112,.403,.385),vec3(.018,.156,.268),smoothstep(0.,33.,dist+drift*4.));
-  body+=vec3(.018,.074,.089)*(drift+.7*slope.y);
-  vec3 color=mix(body,env,.135+.79*fresnel);
-  float shine=max(dot(reflected,sun),0.);
-  color+=vec3(1.,.87,.62)*(.18*pow(shine,36.)+2.1*pow(shine,620.));
-  float fade=max(smoothstep(75.,218.,range),1.-smoothstep(0.,47.,min(p.x-limits.x,limits.y-p.z)));
-  color=mix(color,mix(vec3(.12,.32,.47),vec3(.65,.78,.89),1.-exp(-range*.00011)),fade);
-  gl_FragColor=vec4(color,mix(.66,1.,smoothstep(0.,5.5,dist)));
-}`
+  float fresnel=.0204+.9796*pow(1.-clamp(dot(view,normal),0.,1.),5.);
+  vec3 env=radiance(vec3(reflected.x,abs(reflected.y),reflected.z));
+  if(detail>0.){
+    vec2 uv=gl_FragCoord.xy/viewport+slope*vec2(.087,.226);
+    vec4 objects=texture2D(mirrorMap,clamp(uv,.001,.999));
+    env=mix(env,objects.rgb,objects.a*(.92-.21*fine)*min(1.,detail));
+  }
 
-export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,west:number,north:number,query:string){
-  const {sun,tier,resolution}=atmosphereSettings(query)
+  // Espesor óptico aproximado por distancia a la costa. Sin cotas submarinas.
+  float drift=field(q*.052+time*.014);
+  float depth=max(0.,dist*(.83+.34*drift)+.07*wash);
+  vec3 ray=refract(-view,normal,.75);
+  float path=depth/max(.5,-ray.y);
+  vec3 body=mix(vec3(.135,.425,.412),vec3(.018,.156,.268),1.-exp(-.135*path));
+  body+=vec3(.018,.074,.089)*(drift+.7*slope.y);
+  float clearWater=(1.-smoothstep(.1,6.,path))*fine;
+  if(clearWater>0.){
+    vec2 floorUV=q+ray.xz*(.22+.18*path);
+    floorUV+=.28*field(floorUV*.8);
+    vec3 stone=texture2D(bedMap,floorUV*.264).gba;
+    vec3 gravel=mix(vec3(.68,.74,.77),vec3(1.,.87,.68),stone.y)*stone.x;
+    float lattice=texture2D(bedMap,floorUV*.082+slope*.13+time*.008).a;
+    float rays=(1.-lattice)*(.4+.6*stone.z)*sun.y;
+    body=mix(body,gravel*vec3(.82,1.,.98)+.21*rays,.81*clearWater);
+  }
+  vec3 color=mix(body,env,.09+.82*fresnel);
+  float shine=max(dot(reflected,sun),0.);
+  color+=vec3(1.,.87,.62)*(.13*pow(shine,36.)+1.9*pow(shine,760.));
+  color+=.033*max(0.,wash+rings)*fine;
+  gl_FragColor=vec4(mix(color,distant,smoothstep(75.,218.,range)),1.-.31*clearWater*(1.-fresnel));
+}
+`
+
+export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,west:number,north:number,east:number,south:number,query:string){
+  const {sun}=atmosphereSettings(query)
+  const cube=typeof window!=='undefined'?installRadiance(scene,sun):null
   const dome=CreateBox('Atmosfera',{size:80000},scene)
   dome.infiniteDistance=true
   dome.isPickable=false
   function shader(name:string,body:string,blend=false){
     const mat=new ShaderMaterial(name,scene,{vertexSource,fragmentSource:common+body},{
-      attributes:['position'],uniforms:['worldViewProjection','eye','sun','time','viewport','limits'],
-      defines:['#define TIER '+tier,'#define OCTAVES '+[3,5,7][tier]],
-      samplers:blend&&tier?['mirrorMap']:[],needAlphaBlending:blend})
+      attributes:['position'],uniforms:['worldViewProjection','eye','sun','time','viewport','limits','detail','contactBounds','skyRotation','encoding'],
+      samplers:blend?['mirrorMap','bedMap','lakeEnv']:[],needAlphaBlending:blend})
     mat.backFaceCulling=false
     mat.setVector3('sun',sun)
     return mat
@@ -139,36 +249,42 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
   skyMat.disableDepthWrite=true
   dome.material=skyMat
   const lakeMat=shader('Lago',shore+water.replace('DISTANCES',distances),true)
-  lakeMat.setVector2('limits',new Vector2(west,north))
+  lakeMat.setVector4('limits',new Vector4(west,north,east,south))
+  lakeMat.setFloat('encoding',-1)
+  if(cube){
+    const bindIBL=()=>{
+      lakeMat.setTexture('lakeEnv',cube)
+      lakeMat.setMatrix('skyRotation',cube.getReflectionTextureMatrix())
+      lakeMat.setFloat('encoding',cube.isRGBD?1:0)
+    }
+    if(cube.isReady())bindIBL()
+    else cube.onLoadObservable.addOnce(bindIBL)
+  }
   lake.material=lakeMat
   scene.fogMode=Scene.FOGMODE_EXP2
-  scene.fogDensity=.00125
-  scene.fogColor=new Color3(.81,.883,.924)
+  scene.fogDensity=.00142
+  scene.fogColor=new Color3(.74,.835,.915)
   const viewport=new Vector2()
   scene.onBeforeRenderObservable.add(()=>{
-    const e=scene.getEngine(),t=performance.now()*.001
+    const e=scene.getEngine(),t=windTime(scene)
     viewport.set(e.getRenderWidth(),e.getRenderHeight())
     for(const mat of [skyMat,lakeMat]){
       mat.setVector3('eye',scene.activeCamera!.globalPosition)
+      mat.setFloat('detail',graphics.detail)
       mat.setFloat('time',t)
       mat.setVector2('viewport',viewport)
     }
   })
   scene.onBeforeRenderObservable.addOnce(()=>{
-    const ambient=scene.getLightByName('ambiente')
-    if(ambient){ambient.diffuse.set(.86,.929,1);ambient.intensity=.75}
-    for(const [name,x,z,offset] of [['Sol costanera',620,365,248],['Luz muelle',623,427,110]] as const){
-      const light=scene.getLightByName(name) as DirectionalLight|null
-      if(!light)continue
-      light.direction=sun.negate()
-      light.position=sun.scale(offset).addInPlaceFromFloats(x,0,z)
-      light.diffuse.set(1,.936,.842)
-      light.specular.copyFrom(light.diffuse)
-    }
-    if(!resolution)return
+    illuminate(scene,sun)
+    const bed=waterSurface(scene)
+    lakeMat.setTexture('bedMap',bed.texture)
+    lakeMat.setVector3('contactBounds',bed.limits)
+    const extension=scene.getMeshByName('Lago exterior OSM')
+    let resolution=mirrorLimits[graphics.level]!
     // El oleaje y el cielo siguen animándose en el shader aun con el espejo en reposo.
     const engine=scene.getEngine()
-    const size=()=>mirrorSize(resolution,engine.getRenderWidth(),engine.getRenderHeight())
+    const size=()=>!resolution?1:mirrorSize(resolution,engine.getRenderWidth(),engine.getRenderHeight())
     const reflection=new MirrorTexture('Reflejo lacustre',size(),scene,false)
     reflection.mirrorPlane=new Plane(0,-1,0,0)
     reflection.clearColor=new Color4(0,0,0,0)
@@ -185,6 +301,21 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
     scene.onBeforeRenderObservable.add(()=>{
       const camera=scene.activeCamera!
       const view=camera.getViewMatrix(),lens=camera.getProjectionMatrix()
+      const tier=graphics.level
+      if(!tier&&graphics.detail===0){
+        if(resolution){
+          resolution=0
+          reflection.renderList=[]
+          reflection.resize(1)
+          dirty=true
+        }
+        return
+      }
+      if(!tier)return
+      if(resolution!==mirrorLimits[tier]){
+        resolution=mirrorLimits[tier]!
+        dirty=true
+      }
       const width=size()
       if(width!==reflection.getSize().width){
         reflection.resize(width)
@@ -205,7 +336,7 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
       skipped=false;dirty=false;lastCamera=camera
       previous.copyFrom(view);projection.copyFrom(lens);eye.copyFrom(position)
       Frustum.GetPlanesToRef(camera.getTransformationMatrix(),planes)
-      const waterVisible=lake.isInFrustum(planes)&&eye.y<218
+      const waterVisible=eye.y<218&&(lake.isInFrustum(planes)||!!(eye.x>east-45&&extension?.isInFrustum(planes)))
       if(!waterVisible&&!visible&&!jump)return
       visible=waterVisible
       const list=reflection.renderList!

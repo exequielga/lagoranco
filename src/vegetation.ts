@@ -1,9 +1,12 @@
+import {LeafWind} from './leafWind'
+import {Frustum} from '@babylonjs/core/Maths/math.frustum'
+import {graphics} from './quality'
 import {atmosphereSettings} from './environment'
 import {beachHeight} from './beach'
 import park from '../runtime/parque.json'
 import road from '../runtime/vialidad.json'
 import {gravel} from './sculpture'
-import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import {fairFootprint} from './fair'
 import {LoadAssetContainerAsync} from '@babylonjs/core/Loading/sceneLoader'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
@@ -14,7 +17,6 @@ import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type {DirectionalLight} from '@babylonjs/core/Lights/directionalLight'
 import type {Scene} from '@babylonjs/core/scene'
 import type {Surface} from './surface'
-import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import inventory from '../runtime/vegetacion.json'
 import url from '../.cache/sector/vegetacion.glb?url&no-inline'
@@ -40,14 +42,26 @@ export function trunks(scene:Scene,s:Surface){
 }
 
 // Distribución determinista sobre las caras verdes, en bloques de diez metros.
-function lawn(scene:Scene,tier:number){
+export function finishVegetation(scene:Scene,s:Surface){
+  const sun=scene.getLightByName('Sol costanera') as DirectionalLight
+  for(const m of scene.materials){
+    if(m instanceof PBRMaterial&&(m.name==='Hoja'||m.name==='Brote')){
+      m.twoSidedLighting=true
+      m.backFaceCulling=false
+      new LeafWind(m,'brote',sun)
+    }
+  }
+  const buildings=scene.meshes.filter(m=>m.name.startsWith('P08C:FFCC')&&m.metadata?.blocks)
+  const patio=scene.metadata.patioFloor
+
   const blocks=new Map<number,number[]>()
   const key=(x:number,z:number)=>Math.floor(x/10)*1024+Math.floor(z/10)
   const paving=new Map<number,((x:number,z:number)=>boolean)[]>()
   let seed=903
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const green=['P05:parque','P05:verde','P05:cesped','P08H:parque']
-  const patches=scene.meshes.filter(m=>m.name.startsWith('P08H:')||green.includes(m.name))
+  const patches=scene.meshes.filter(m=>m.name.startsWith('P08H:')||m.name==='Parque:sendero'||
+    (m.name.startsWith('P05:')&&!['P05:suelo','P05:resto'].includes(m.name)))
   for(const m of patches.sort((a,b)=>Number(green.includes(a.name))-Number(green.includes(b.name)))){
     const pos=m.getVerticesData('position')!,idx=m.getIndices()!
     for(let i=0;i<idx.length;i+=3){
@@ -67,65 +81,98 @@ function lawn(scene:Scene,tier:number){
           }
         continue
       }
-      const count=Math.floor(Math.abs(det)*[.9,1.8,4.6][tier]!+random())
+      const count=Math.floor(Math.abs(det)*4.6+random())
       for(let j=0;j<count;j++){
         let r=random(),t=random()
         if(r+t>1){r=1-r;t=1-t}
         const x=a.x+u.x*r+v.x*t,z=a.z+u.z*r+v.z*t,id=key(x,z)
         if(x<470||x>869||z<226||z>525||gravel(x,z)||fairFootprint(x,z))continue
+        if(s.inside(x,z)||patio(x,z,-Infinity)!==-Infinity||buildings.some(m=>m.metadata.blocks(x,z)))continue
         if(paving.get(id)?.some(test=>test(x,z)))continue
         const vigor=.68+.18*Math.sin(.63*x+.19*z)+.14*Math.cos(z*1.7-x*.35)
         if(random()>vigor)continue
         if(!blocks.has(id))blocks.set(id,[])
-        const scale=.45+random()*.58+vigor*.25
-        const mat=Matrix.RotationY(random()*6.28)
-        mat.scaleToRef(scale,mat)
+        const scale=.34+random()*.63+vigor*.32
+        const angle=random()*6.28
+        // Guardar sólo traslación, giro y escala. La densidad no depende del orden de caras.
+        blocks.get(id)!.push(x,a.y+u.y*r+v.y*t-.006,z,scale,Math.cos(angle)*scale,Math.sin(angle)*scale)
 
-        mat.setRowFromFloats(3,x,a.y+u.y*r+v.y*t-.012,z,1)
-        blocks.get(id)!.push(...mat.asArray())
       }
     }
   }
   const tuft=new Mesh('P08B pasto',scene),vd=new VertexData()
   const pos:number[]=[],faces:number[]=[],colors:number[]=[]
   for(let i=0;i<10;i++){
-    const x=.061*Math.cos(i*2.4),z=.061*Math.sin(i*2.4),h=.069+.033*random()
+    const x=.061*Math.cos(i*2.4),z=.061*Math.sin(i*2.4),h=.073+.084*random()
     const k=pos.length/3,l=.009*random()+.006
-    pos.push(x-l,0,z,x+l,0,z,x*1.3-l*.56,h*.64,z*1.21,x*1.3+l*.56,h*.64,z*1.21,x*1.8,h,z*1.46)
+    const dx=l*Math.cos(i*2.4),dz=l*Math.sin(i*2.4)
+    pos.push(x-dz,0,z+dx,x+dz,0,z-dx,x*1.3-dz*.56,h*.64,z*1.3+dx*.56,
+      x*1.3+dz*.56,h*.64,z*1.3-dx*.56,x*1.88,h,z*1.88)
     faces.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4)
     const tone=random()*.13
-    colors.push(.15,.22,.07,1,.16,.23,.08,1,.3+tone,.42,.14,1,.34,.47,.16,1,.48+tone,.59,.24,1)
+    colors.push(.065,.11,.03,1,.08,.12,.04,1,.3+tone,.42,.14,1,.34,.47,.16,1,.48+tone,.59,.24,1)
   }
-  vd.positions=pos;vd.indices=faces;vd.colors=colors;vd.applyToMesh(tuft,true)
-  const mat=new StandardMaterial('Pasto',scene)
-  mat.disableLighting=true;mat.emissiveColor.set(.83,.88,.75);mat.backFaceCulling=false
-  tuft.material=mat;tuft.isPickable=false
-  const rest=pos.slice(),radius=[1,2,3][tier]!
+  vd.positions=pos;vd.indices=faces;vd.colors=colors
+  vd.normals=Array.from(pos,(_,i)=>i%3===1?1:0)
+  vd.applyToMesh(tuft)
+  const mat=new PBRMaterial('Pasto',scene)
+  mat.metallic=0;mat.roughness=.92;mat.backFaceCulling=false
+  mat.albedoColor.set(.30,.39,.21)
+  tuft.material=mat;tuft.isPickable=false;tuft.receiveShadows=true
+  sun.includedOnlyMeshes.push(tuft)
+  new LeafWind(mat,'pasto',sun)
+  const planes=Frustum.GetPlanes(Matrix.Identity()),last=Matrix.Zero()
+  let detail=-1
   const previous=new Vector3(Infinity,Infinity,Infinity)
-  let time=0,buffer=new Float32Array(0)
+  const facing=Vector3.Zero()
+  let buffer=new Float32Array(0)
   // Atenuar cada mata antes de salir del radio, incluso en vuelos verticales.
   tuft.alwaysSelectAsActiveMesh=true
   scene.onBeforeRenderObservable.add(()=>{
-    const eye=scene.activeCamera!.position
-    if(Vector3.DistanceSquared(previous,eye)>.04){
+    const camera=scene.activeCamera!,eye=camera.position
+    const axis=camera.getViewMatrix().m
+    const lens=camera.getProjectionMatrix()
+    const turn=(axis[2]!-facing.x)**2+(axis[6]!-facing.y)**2+(axis[10]!-facing.z)**2
+    if(detail!==graphics.detail||Vector3.DistanceSquared(previous,eye)>.0225||turn>.0004||!last.equals(lens)){
+      facing.set(axis[2]!,axis[6]!,axis[10]!)
+      last.copyFrom(lens)
+      Frustum.GetPlanesToRef(camera.getTransformationMatrix(),planes)
+      detail=graphics.detail
       previous.copyFrom(eye)
-      const id=key(eye.x,eye.z),limit=radius*10
+      const id=key(eye.x,eye.z),limit=10+detail*10,radius=Math.ceil(limit/10)
+      const density=(detail<1?.9+.9*detail:Math.min(4.6,1.8+2.8*(detail-1)))/4.6
       let used=0
       const old=buffer
       for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
         const group=blocks.get(id+i*1024+j)
         if(!group)continue
-        for(let k=0;k<group.length;k+=16){
-          const d2=(group[k+12]!-eye.x)**2+(group[k+13]!-eye.y)**2+(group[k+14]!-eye.z)**2
+        for(let k=0;k<group.length;k+=6){
+          const rank=(k/6*.61803398875)%1
+          if(rank>=density)continue
+          const x=group[k]!,y=group[k+1]!,z=group[k+2]!
+          const d2=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
           if(d2>=limit*limit)continue
+          let culled=false
+          for(const p of planes){
+            if(p.normal.x*x+p.normal.y*y+p.normal.z*z+p.d<-.4-limit*.022){culled=true;break}
+          }
+          if(culled)continue
           const t=Math.min(1,(1-Math.sqrt(d2)/limit)*3)
-          const scale=t*t*(3-2*t)
+          const scale=t*t*(3-2*t)*Math.min(1,(density-rank)*16+Math.max(0,density*16-15))
           if(used===buffer.length){
             const next=new Float32Array(Math.max(4096,used*2))
             next.set(buffer)
             buffer=next
           }
-          for(let n=0;n<16;n++)buffer[used++]=group[k+n]!*(n<12?scale:1)
+          buffer[used]=buffer[used+10]=group[k+4]!*scale
+          buffer[used+8]=group[k+5]!*scale
+          buffer[used+2]=-buffer[used+8]!
+          buffer[used+5]=group[k+3]!*scale
+          buffer[used+12]=x
+          buffer[used+13]=y
+          buffer[used+14]=z
+          buffer[used+15]=1
+          used+=16
         }
       }
       tuft.isVisible=used>0
@@ -135,10 +182,6 @@ function lawn(scene:Scene,tier:number){
         if(old===buffer)tuft.thinInstanceBufferUpdated('matrix')
       }
     }
-    if(!tuft.isVisible||!tier)return
-    time+=scene.getEngine().getDeltaTime()*.001
-    for(let i=0;i<pos.length;i+=3)pos[i]=rest[i]!+rest[i+1]!**2*(Math.sin(time*2.1+i*.04)+.43*Math.sin(time*4))
-    tuft.updateVerticesData('position',pos)
   })
 }
 export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
@@ -147,7 +190,6 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
   container.addAllToScene()
   trunks(scene,s)
   const {tier,shadowSize}=atmosphereSettings(location.search)
-  lawn(scene,tier)
   const sun=scene.getLightByName('Sol costanera') as DirectionalLight
   sun.position.set(591,152,535)
   sun.shadowMinZ=10;sun.shadowMaxZ=450
@@ -162,15 +204,27 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
     for(const part of ['Tronco','Hojas']){
       const get=(lod:string)=>container.meshes.find(m=>m.name===kind+lod+part) as Mesh
       const base=get('H'),far=get('L')
+      if(part==='Hojas'){
+        const original=base.material as PBRMaterial
+        const leaves=kind==='colgante'?new PBRMaterial('Follaje sauce',scene):original
+        if(leaves!==original){
+          leaves.albedoTexture=original.albedoTexture
+          leaves.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHATEST
+          leaves.useAlphaFromAlbedoTexture=true
+          leaves.metallic=0
+        }
+        base.material=far.material=leaves
+        new LeafWind(leaves,kind==='colgante'?'colgante':'parque',sun)
+      }
       for(const mesh of [base,far]){
         if(part==='Hojas'){
           // Difusión por el reverso de las hojas recortadas.
           const leaves=mesh.material as PBRMaterial
           leaves.twoSidedLighting=true
-          leaves.alphaCutOff=.43
+          leaves.backFaceCulling=false
+          leaves.alphaCutOff=kind==='colgante'?.34:.39
           leaves.albedoColor.set(.76,.83,.63)
-          leaves.emissiveTexture=leaves.albedoTexture
-          leaves.emissiveColor.set(.085,.105,.056)
+          leaves.roughness=.84
           leaves.directIntensity=.82
         }
         // Oscurecer el interior de la copa y la inserción del tronco.
@@ -182,7 +236,7 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
           const j=i/3*4
           const v=xyz[i+1]!,radial=Math.hypot(xyz[i]!/radius.x,xyz[i+2]!/radius.z)
           const occlusion=part==='Hojas'?.55+.42*Math.min(1,radial)+.1*v/bounds.maximum.y:.66+.31*Math.min(1,v/2)
-          const warm=1+.07*Math.sin(2*xyz[i]!+v*.83)
+          const warm=1+.085*Math.sin(2*xyz[i]!+v*.83)
           tone.push((colors?.[j]??1)*occlusion*warm,(colors?.[j+1]??1)*occlusion,(colors?.[j+2]??1)*occlusion/warm,1)
         }
         mesh.setVerticesData('color',tone)
@@ -190,7 +244,12 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
         mesh.isPickable=false
         sun.includedOnlyMeshes.push(mesh)
       }
-      base.addLODLevel([40,65,88][tier]!,far)
+      base.addLODLevel([40,65,88,110][graphics.level]!,far)
+      const lod=base.getLODLevels()[0]!
+      scene.onBeforeRenderObservable.add(()=>{
+        const d=graphics.detail
+        lod.distanceOrScreenCoverage=40+25*Math.min(1,d)+23*Math.max(0,d-1)
+      })
       for(const [i,tree] of group.entries()){
         const m=i?base.createInstance(tree.id+part):base
         const [x,z]=tree.xz as [number,number]
@@ -199,20 +258,6 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
         m.rotation.y=i*2.4
         m.isPickable=false
         shadow.addShadowCaster(m,false)
-      }
-      if(part==='Hojas'){
-        const rest=Float32Array.from(base.getVerticesData('position')!)
-        const points=rest.slice()
-        base.setVerticesData('position',points,true)
-        let time=0,last=0
-        scene.onBeforeRenderObservable.add(()=>{
-          time+=scene.getEngine().getDeltaTime()*.001
-          if(time-last<(tier?.05:.12)||!group.some(({xz})=>Math.hypot(scene.activeCamera!.position.x-xz[0]!,scene.activeCamera!.position.z-xz[1]!)<78))return
-          last=time
-          for(let i=0;i<points.length;i+=3)
-            points[i]=rest[i]!+.006*rest[i+1]!*Math.sin(time*1.45+rest[i+2]!*.54+rest[i+1]!*.4)*(.88+.28*Math.sin(time*.8+rest[i]!*.69))
-          base.updateVerticesData('position',points)
-        })
       }
     }
   }
@@ -253,9 +298,19 @@ function palms(scene:Scene,s:Surface,sun:DirectionalLight,shadow:ShadowGenerator
   vd.applyToMesh(crown)
   const stem=CreateCylinder('Fuste',{diameterTop:.32,diameterBottom:.23,height:2.8,tessellation:12},scene)
   for(const base of [stem,crown]){
-    const mat=new StandardMaterial(base.name,scene)
-    if(base===stem)mat.diffuseColor.set(.35,.24,.14)
-    mat.backFaceCulling=false;mat.twoSidedLighting=true;mat.specularColor.set(.03,.03,.03)
+    const mat=new PBRMaterial(base.name,scene)
+    mat.metallic=0;mat.roughness=.83
+    if(base===stem){
+      mat.albedoTexture=(scene.getMaterialByName('Corteza') as PBRMaterial).albedoTexture
+      const uv=base.getVerticesData('uv')!
+      for(let i=1;i<uv.length;i+=2)uv[i]=uv[i]!*3.5
+      base.setVerticesData('uv',uv)
+    }else{
+      mat.albedoColor.set(.42,.59,.33)
+      new LeafWind(mat,'palma',sun)
+    }
+    mat.backFaceCulling=false;mat.twoSidedLighting=true
+    base.receiveShadows=true
     base.material=mat
     sun.includedOnlyMeshes.push(base)
     const matrices=new Float32Array(palmsXZ.length*16)

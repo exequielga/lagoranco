@@ -1,5 +1,5 @@
 import { wardrobe, savedLook, profileFor, tint, type Look } from './wardrobe'
-import { touchControls,mobile } from './touch'
+import { touchControls } from './touch'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
@@ -58,10 +58,6 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   },{signal,passive:false})
   const el=(id:string)=>document.getElementById(id)!
   const picker=el('perspective') as HTMLSelectElement
-  const quality=el('quality') as HTMLSelectElement
-  const url=new URL(location.href)
-  const current=url.searchParams.get('calidad')||(mobile()?'bajo':'medio')
-  quality.value=current
   const momentum=new Momentum()
   function preferences(open:boolean){
     el('actions').hidden=open
@@ -73,13 +69,6 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   el('back').onclick=()=>preferences(false)
   picker.onchange=()=>{third=picker.value==='third';sync()}
   el('sensitivity').oninput=e=>settings.sensitivity=Number((e.target as HTMLInputElement).value)/1000
-  quality.onchange=()=>{el('applyQuality').hidden=quality.value===current}
-  el('applyQuality').onclick=()=>{
-    const url=new URL(location.href)
-    url.searchParams.set('calidad',quality.value)
-    url.searchParams.delete('vista')
-    location.assign(url.href)
-  }
   const full=el('full')
   full.hidden=!document.fullscreenEnabled
   full.onclick=async()=>{

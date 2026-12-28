@@ -1,3 +1,4 @@
+import {graphics} from './quality'
 import {beachHeight} from './beach'
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture'
@@ -30,6 +31,8 @@ function material(scene:Scene,key:Kind){
   mat.twoSidedLighting=true
   const n=key==='suelo'||key==='playa'||key==='parque'?512:256, random=generator(802+key.length)
   const h=new Float32Array(n*n)
+  const orm=new Uint8Array(n*n*4)
+  const porous=['calzada','acera','estacionamiento','hormigon','solera','sendero','rojizo'].includes(key)
   const rgb=new Uint8Array(n*n*4),normal=new Uint8Array(rgb.length)
   const layers=[5,19,64,n/2].map(size=>{
     const w=key==='madera'?Math.max(2,Math.round(size/8)):size
@@ -45,10 +48,18 @@ function material(scene:Scene,key:Kind){
   })
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const i=y*n+x
-    const [a,b,c,d]=layers.map(f=>f(x,y)) as [number,number,number,number]
+    const a=layers[0]!(x,y),b=layers[1]!(x,y),c=layers[2]!(x,y),d=layers[3]!(x,y)
     const grain=random()-.5
     let relief=c*.28+d*.34+grain*.18
     let tint=a*.13+b*.1
+    let finish=0
+    if(porous){
+      const pit=Math.max(0,.42*c+.58*grain-.32)*3
+      const wear=Math.max(0,b*.65+d*.35-.16)
+      relief-=pit*.48
+      tint+=.085*d-pit*.29+.12*wear
+      finish=pit*72-wear*67
+    }
     if(key==='parque'){
       const dry=Math.max(0,.6*a+.46*b+.13*c)
       tint=a*.23+b*.31+c*.28+d*.19+grain*.31
@@ -62,10 +73,16 @@ function material(scene:Scene,key:Kind){
     }
     if(key==='madera'){
       const seam=y%16===0
-      relief=seam?-.85:relief+.2*Math.sin(y*1.8+b*5)
-      tint+=seam?-.3:.06*Math.sin(Math.floor(y/16)*27)
+      // 16 tablas por tesela de 3 m. Las fibras siguen el eje largo.
+      const ring=Math.sin(y*Math.PI*.5625+b*7+a*4+c*.6)
+      const fibre=Math.max(0,ring-.54)
+      const wet=Math.max(0,-a*.75-b*.35-.08)
+      const scuff=Math.max(0,d*.75+c*.25-.19)
+      relief=seam?-.85:relief*.43-fibre*.24+scuff*.16
+      tint+=seam?-.3:.06*Math.sin(Math.floor(y/16)*27)-fibre*.24-wet*.35+scuff*.48
+      finish=scuff*83-wet*195-fibre*35
     }else if(key==='sendero'){
-      relief=grain*.62+c*.17+d*.31
+      relief+=grain*.42+d*.12
       tint+=grain*.56+(random()>.93?.44:0)
     }else if(key==='alerta'){
       const r=Math.hypot(x%32-16,y%32-16)
@@ -74,7 +91,7 @@ function material(scene:Scene,key:Kind){
     }else if(key==='franja'){
       relief*=.32
       if(x%22<2 || (y+32*(Math.floor(x/22)%2))%64<2){relief=-.5;tint-=.22}
-    }else if(key==='calzada'||key==='acera'){
+    }else if(key==='calzada'||key==='acera'||key==='estacionamiento'){
       const joint=Math.min(x,y,n-x,n-y)
       tint+=grain*.28+b*.14+c*.18
       relief*=.45
@@ -84,21 +101,32 @@ function material(scene:Scene,key:Kind){
       relief*=.45
       if(!x||!y){relief=-.45;tint-=.24}
     }else if(key==='playa'){
-      relief+=Math.max(0,c+d*.4-.21)*1.6
+      const pebble=Math.max(0,c+d*.4-.21)
+      relief+=pebble*1.6
+      finish=-pebble*91+grain*35
       tint=a*.05+grain*.84+c*.36+Math.max(0,d-.23)*.93
     }else{
+      if(key==='roca'||key==='suelo'){
+        const fissure=Math.max(0,1-13*Math.abs(b+.26*c+.1*a))
+        const stone=key==='roca'
+        relief+=a*.21+c*.28-fissure*(stone?.38:.12)
+        tint+=b*.14-fissure*(stone?.16:.05)
+        finish=grain*44+fissure*40-a*28
+      }
       relief+=b*.38
       tint+=grain*.21-a*.04
     }
     if(!Number.isFinite(relief+tint))throw Error('Textura no finita: '+key)
+    orm[4*i+1]=Math.max(78,Math.min(255,219-relief*55+finish))
     h[i]=relief
-    palette[key].forEach((base,k)=>rgb[4*i+k]=Math.min(255,Math.max(0,base*(1+tint+relief*.55))))
+    const value=Math.max(0,1+tint+relief*.55)
+    for(let k=0;k<3;k++)rgb[4*i+k]=Math.min(255,palette[key][k]!*value)
     rgb[4*i+3]=255
   }
   for(let i=0;i<h.length;i++){
     const dx=h[i]!-h[i% n===n-1?i+1-n:i+1]!,dy=h[i]!-h[(i+n)%h.length]!
     const f=127/Math.hypot(dx,dy,1)
-    normal.set([128+dx*f,128+dy*f,128+f,255],4*i)
+    normal[4*i]=128+dx*f;normal[4*i+1]=128+dy*f;normal[4*i+2]=128+f;normal[4*i+3]=255
   }
   function map(bytes:Uint8Array){
     const t=RawTexture.CreateRGBATexture(bytes,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
@@ -107,19 +135,20 @@ function material(scene:Scene,key:Kind){
     return t
   }
   // Canales lineales de oclusión y rugosidad a partir del mismo relieve.
-  const orm=new Uint8Array(rgb.length)
   for(let i=0;i<h.length;i++){
     const cavity=Math.max(0,-h[i]!)
     orm[4*i]=255-Math.min(90,cavity*112)
-    orm[4*i+1]=Math.max(140,Math.min(255,219-h[i]!*55))
+    if(key==='parque')orm[4*i+1]=Math.max(140,Math.min(255,219-h[i]!*55))
     orm[4*i+3]=255
   }
   mat.metallicTexture=map(orm)
+  mat.metallicTexture.gammaSpace=false
   mat.useAmbientOcclusionFromMetallicTextureRed=true
   mat.useRoughnessFromMetallicTextureGreen=true
   mat.useRoughnessFromMetallicTextureAlpha=false
   mat.albedoTexture=map(rgb)
   mat.bumpTexture=map(normal)
+  mat.bumpTexture.gammaSpace=false
   return mat
 }
 
@@ -237,34 +266,119 @@ export function coastFinish(scene:Scene,s:Surface){
   }
 }
 
-// Una textura lineal compartida: microdetalle, normal Y, rugosidad, normal X.
-export function surfaceDetail(scene:Scene,tier:number){
-  scene.imageProcessingConfiguration.exposure=1.04
-  scene.imageProcessingConfiguration.contrast=1.055
-  if(tier<2)return
-  const n=512,bytes=new Uint8Array(n*n*4)
-  const rand=generator(903)
+// PBRDetailMap de Babylon: luminancia, normal Y, rugosidad y normal X.
+// Frecuencias no enteras respecto de la tesela base para desfasar repeticiones.
+type Finish='wood'|'mineral'|'metal'
+function detailTexture(scene:Scene,kind:Finish){
+  const n=kind==='metal'?128:256,bytes=new Uint8Array(n*n*4)
+  const height=new Float32Array(n*n),random=generator(903+n+kind.length)
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const i=(x+n*y)*4
-    const pit=rand()<.036
-    const grain=rand()-.5
-    bytes[i]=128+grain*85-(pit?50:0)
-    bytes[i+1]=128+(rand()-.5)*56
-    bytes[i+2]=128+grain*76+(pit?38:0)
-    bytes[i+3]=128+(rand()-.5)*56
+    const i=y*n+x,u=x*2*Math.PI/n,v=y*2*Math.PI/n
+    const grain=random()-.5
+    const warp=Math.sin(u*2+Math.sin(v*3))+.38*Math.sin(u*5+v*2)
+    const line=Math.sin(v*39+warp*2.6)
+    const pit=Math.max(0,random()-.935)*12
+    const wet=kind==='wood'?Math.max(0,warp*.62+.36*Math.sin(v*4)-.44):0
+    const h=kind==='wood'?grain*.24+.18*line-.31*Math.pow(Math.max(0,line),6)-wet*.27:
+      kind==='metal'?grain*.12+.04*line-pit*.35:grain*.54-pit*.56+.09*warp
+    height[i]=h
+    bytes[i*4]=128+Math.max(-120,Math.min(120,h*128))
+    bytes[i*4+2]=128+pit*65-grain*33-h*62-wet*130
   }
-  const detail=RawTexture.CreateRGBATexture(bytes,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
-  detail.uScale=detail.vScale=5.83
-  detail.anisotropicFilteringLevel=4
+  for(let i=0;i<height.length;i++){
+    const x=i%n
+    const dx=height[i-x+(x+n-1)%n]!-height[i-x+(x+1)%n]!
+    const dy=height[(i+height.length-n)%height.length]!-height[(i+n)%height.length]!
+    const scale=127/Math.hypot(1,dx,dy)
+    bytes[i*4+3]=128+dx*scale
+    bytes[i*4+1]=128+dy*scale
+  }
+  const t=RawTexture.CreateRGBATexture(bytes,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
+  t.name='Microdetalle '+kind
+  t.gammaSpace=false
+  t.uScale=kind==='wood'?2.37:4.73
+  t.vScale=kind==='metal'?2.31:5.83
+  return t
+}
+
+// Esmalte de las barandas y tubos. Pátina localizada sobre el color de cada pieza.
+function enamel(scene:Scene){
+  const n=128,paint=new Uint8Array(n*n*4),orm=new Uint8Array(paint.length)
+  const random=generator(1207)
+  for(let i=0;i<n*n;i++){
+    const u=2*Math.PI*(i%n)/n,v=2*Math.PI*Math.floor(i/n)/n
+    const noise=random()-.5
+    const stain=Math.sin(7*u+Math.sin(v*3))*Math.sin(13*v+Math.sin(4*u))
+    const rust=Math.min(1,Math.max(0,(stain+.7*noise-.86)*3))
+    const value=246+noise*14-4*stain
+    paint[i*4]=value-rust*21
+    paint[i*4+1]=value-rust*86
+    paint[i*4+2]=value-rust*121
+    paint[i*4+3]=255
+    orm[i*4]=255-rust*52
+    orm[i*4+1]=194+noise*21+rust*49
+    orm[i*4+2]=255-rust*210
+    orm[i*4+3]=255
+  }
+  const albedo=RawTexture.CreateRGBATexture(paint,n,n,scene)
+  const packed=RawTexture.CreateRGBATexture(orm,n,n,scene)
+  packed.gammaSpace=false
+  return {albedo,packed}
+}
+
+export function surfaceDetail(scene:Scene){
+  const maps=new Map<Finish,RawTexture>()
+  let paint:ReturnType<typeof enamel>|undefined
+  const targets:{m:PBRMaterial,kind:Finish}[]=[]
+  // Reutilizar las vistas P12E.4 sin editar sus UV, intensidad ni propiedad.
+  const steel=scene.materials.find((m):m is PBRMaterial=>m.name==='Acero'&&m instanceof PBRMaterial&&!!m.metallicTexture)
+  const timber=scene.materials.find((m):m is PBRMaterial=>m.name==='Tablas'&&m instanceof PBRMaterial)
   for(const m of scene.materials){
-    if(!(m instanceof PBRMaterial)||!m.albedoTexture||m.alpha<1||m.name==='Follaje'||m.name==='Opal')continue
-    const metal=/Acero|Metal|Negro|Rojo|Oxido|Zinc|Pintura|Blanco/.test(m.name)
-    const organic=/Corteza|Madera|Liston|Tablas|parque|suelo/.test(m.name)
-    if(m.bumpTexture)m.bumpTexture.level=organic?.85:metal?.43:.72
-    m.detailMap.texture=detail
-    m.detailMap.diffuseBlendLevel=metal?.12:organic?.31:.25
-    m.detailMap.bumpLevel=metal?.18:.37
-    m.detailMap.roughnessBlendLevel=metal?.28:.17
-    m.detailMap.isEnabled=true
+    if(!(m instanceof PBRMaterial)||m.alpha<1||m.emissiveTexture||/Follaje|Fuste|Opal|Cristal|Mural|Lona|Sombra|Letras|Hierba|Hoja|Brote|^Costa parque$/.test(m.name))continue
+    const metal=/Acero|Metal|Oxido|Zinc|Hierro|Pernos/.test(m.name)||(m.metallic??0)>.1
+    const wood=/Corteza|Madera|madera|Liston|Tablas|Roble|Nogal|Miel|Mojado/.test(m.name)
+    const kind=metal?'metal':wood?'wood':'mineral'
+    const source=metal?steel:wood?timber:null
+    if(source&&!m.metallicTexture){
+      if(metal&&!m.albedoTexture){
+        paint??=enamel(scene)
+        m.albedoTexture=paint.albedo
+        m.metallicTexture=paint.packed
+      }
+      m.bumpTexture??=source.bumpTexture
+      m.metallicTexture??=source.metallicTexture
+      m.useMetallnessFromMetallicTextureBlue=true
+      m.useAmbientOcclusionFromMetallicTextureRed=true
+      m.useRoughnessFromMetallicTextureGreen=true
+      m.useRoughnessFromMetallicTextureAlpha=false
+    }
+    if(!m.albedoTexture)continue
+    if(metal){
+      m.roughness=Math.max(.4,(m.roughness??.7)*.91)
+      m.metallic=Math.min(.78,(m.metallic??0)+.055)
+    }
+    targets.push({m,kind})
   }
+  let previous=-1
+  function update(){
+    const level=graphics.detail
+    if(level===previous)return
+    previous=level
+    const strength=Math.min(1,Math.max(0,level-1)*.8)
+    for(const {m,kind} of targets){
+      const d=m.detailMap
+      if(strength){
+        if(!maps.has(kind))maps.set(kind,detailTexture(scene,kind))
+        const texture=maps.get(kind)!
+        texture.anisotropicFilteringLevel=graphics.level===3?8:2
+        if(d.texture!==texture)d.texture=texture
+        d.diffuseBlendLevel=(kind==='metal'?.18:kind==='wood'?.36:.28)*strength
+        d.bumpLevel=(kind==='metal'?.21:.39)*strength
+        d.roughnessBlendLevel=(kind==='metal'?.39:.24)*strength
+      }
+      d.isEnabled=strength>0
+    }
+  }
+  update()
+  scene.onBeforeRenderObservable.add(update)
 }

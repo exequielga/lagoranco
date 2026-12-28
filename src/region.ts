@@ -43,6 +43,8 @@ export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:st
     if(!water)sectorCull(mesh,p,faces)
     mesh.isPickable=false
     mesh.freezeWorldMatrix()
+    const lake=water&&scene.getMeshByName('Lago OSM')?.material
+    if(lake){mesh.material=lake;continue}
     const mat=new ShaderMaterial(mesh.name,scene,{
       vertexSource:`precision highp float;
         attribute vec3 position;

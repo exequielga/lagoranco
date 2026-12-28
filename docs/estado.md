@@ -424,3 +424,47 @@ Edge SwiftShader, calidad media, revisionPie. Medias antes → después en muell
 | Móvil | 233,2 → 202,3 | 587698 → 506221 | 451,4 → 426,6 |
 
 Cinco pares de capturas sin diferencias visuales relevantes. Sin repintados de sombra estática durante las muestras. Reflejos solo en movimiento. Tiempos orientativos por software, sin medición en móvil físico. 51 pruebas, typecheck y build correctos.
+
+## P12E.6 — Calidad adaptable
+
+Automático por defecto y selección persistente Bajo, Medio, Alto o Ultra en configuración. La consulta calidad tiene prioridad hasta una selección manual. Ventanas de 2 s con FPS reales, descenso tras dos ventanas lentas y ascenso tras cinco rápidas. Espera de 60 s para recuperar calidad tras un descenso. Ajustes en caliente de presupuesto de píxeles, sombras cacheadas, espejo, nubes, LOD arbóreo y pasto. El detalle PBR adicional y los recursos del avatar conservan el criterio inicial de carga.
+
+Edge SwiftShader con emulación táctil, una navegación durante los cinco cambios. Render vertical 420×451, horizontal 1005×345 y vertical 570×616. Espejos de 384/768/1024 px y textura mínima inactiva en Bajo. Cero repintados estáticos de costanera en tres cuadros estabilizados por selección. 52 pruebas, typecheck y build correctos. Objetivos de 60 FPS en escritorio y 30–60 en móvil pendientes de medición en hardware físico.
+
+## P12E.7 — Acabados PBR
+
+Mapas procedurales propios y vistas de madera y acero compartidas desde P12E.4. Sin nuevas dependencias, descargas, licencias ni cambios de geometría. Vetas húmedas, poros, juntas, pátina y relieve mineral con albedo, normales y ORM lineal. Se mantienen los períodos métricos y la grava real del balneario. Microdetalle desfasado por familia en Alto y Ultra con transición P12E.6. Sin KTX2 por generación en memoria y ausencia de codificador local para los PNG compartidos.
+
+Edge SwiftShader, Alto, 720 × 460, cámara fija, 6 cuadros de estabilización y 12 medidos por vista. Comparación visual de cinco pares sin alteraciones de trazado. Milisegundos por cuadro antes → después en muelle principal 307 → 313, chico 578 → 575, playa 541 → 684, mirador 610 → 717 y aérea 555 → 535. Media 518,2 → 564,8. Mayor coste observado en playa y mirador, pendiente de comprobar en GPU física. Texturas internas únicas de los canales PBR muestreados, excepto Follaje, 83 → 87. Estimación RGBA8 con mipmaps 133,72 → 133,31 MiB, sin medir VRAM total. Cambio en caliente Alto → Bajo → Ultra → Medio comprobado. 52 pruebas, typecheck y build correctos.
+
+## P12E.8 — Luz y reflejos de tarde
+
+Entorno HDR analítico original v1, generado por scripts/p12e8.py sin fotografías ni recursos externos. runtime/tarde.env sigue las condiciones de los materiales propios del README. No representa una medición fotográfica local. Babylon ENV v2, 123668 bytes, 128 px por cara, ocho niveles RGBD prefiltrados GGX e irradiancia de segundo orden. Verificada su inclusión en dist.
+
+La dirección del sol controla temperatura, intensidad, exposición y orientación del entorno. El terreno usa la misma dirección que el cielo y el agua. Preparación para cambios de hora, sin ciclo activo. PCF por perfil, sombra local con refuerzo de contacto en los pies. Bajo y Medio limitan IBL a superficies brillantes y metales, con relleno hemisférico para el resto. Alto y Ultra aplican IBL global. Al alternar perfiles se mantuvo un único cubo. Cero repintados de ambos mapas estáticos en 60 cuadros fijos en Bajo tras estabilización.
+
+Comparación de capturas en Edge SwiftShader, Alto, 720 × 460, seis cuadros de estabilización y doce de muestra por vista. Se conserva detalle en las tablas, las barandas y la orilla, con relleno más frío. Tiempo medio en ms por cuadro antes → después en muelle principal 317 → 447, chico 586 → 853, playa 576 → 859, mirador 621 → 958 y aérea 495 → 798. Media 519 → 783 (+51 % en software). Rendimiento móvil físico sin verificar. 52 pruebas, typecheck y build correctos.
+
+## P12E.9 — Vegetación y viento
+
+Derivado local de P08B mediante scripts/p08b.py --model-only, bajo las condiciones de los recursos propios del README. Corteza, ramillas, inserción del tronco y follaje colgante renovados. Se mantienen inventario, ubicaciones, colisiones y LOD. Sin atribuir especies no verificadas ni añadir matorrales sin coordenadas. Se trabajó sobre los brotes existentes de la feria. Árboles con instancias y LOD individual, palmas y pasto con Thin Instances. Recorte por cámara y densidad progresiva. Exclusiones sobre ribera, pavimentos, feria, patio y estación.
+
+Viento en vertex shader con fase común y flexión por tipo, transmisión foliar aproximada y sombras estáticas cacheadas. Comprobados los shaders y la variación del tiempo en los seis materiales visibles. Cinco capturas por perfil y detalle del césped junto al sendero. Edge SwiftShader, cuatro cuadros de estabilización y siete medidos por cámara. Tiempos en ms/cuadro antes → después, en orden muelle principal, chico, playa, mirador y aérea.
+
+- Escritorio Alto 720 × 460. 445 → 458, 853 → 798, 843 → 925, 1051 → 939, 676 → 682. Media 773,6 → 760,4.
+- Móvil táctil emulado Bajo 560 × 390. 395 → 297, 626 → 515, 580 → 522, 730 → 605, 476 → 409. Media 561,4 → 469,6.
+
+Mismas llamadas de dibujo por vista. Mediciones orientativas de software, sin validación en GPU física. 52 pruebas, typecheck y build correctos.
+
+## P12E.10 — Agua lacustre
+
+Shader GPU común al lago local y exterior. Comparte reloj y ráfagas con P12E.9, espejo adaptativo P12E.3 e IBL P12E.8. Ondas de contacto calculadas sobre cortes de rocas y soportes a cota local cero. Grava procedural propia y cáusticas en una textura RGBA de 512². Refracción del fondo aparente. La distancia a la ribera OSM local aproxima el espesor óptico sin batimetría ni cambios geográficos. Sin recursos externos nuevos.
+
+Edge SwiftShader, revisionPie, cuatro cuadros de calentamiento y siete medidos por vista. Revisión visual de ambos muelles, playa, mirador, aérea y detalle de grava. Promedio de las cinco vistas fijas y recorrido corto junto al muelle chico, antes → después.
+
+| Perfil | ms/cuadro fijo | llamadas fijas | ms en movimiento | llamadas en movimiento |
+|---|---:|---:|---:|---:|
+| Alto 720×460 | 624,2 → 769,2 | 122,4 → 122,4 | 926 → 1191 | 219,1 → 219,1 |
+| Bajo táctil emulado 560×390 | 438,8 → 464,2 | 120,2 → 120,2 | 532 → 569 | 111,6 → 111,6 |
+
+Aumentó el tiempo por cuadro en software. Pendiente medir en GPU física y móvil real. 52 pruebas aprobadas (excluida copia .g01-check), typecheck y build correctos.

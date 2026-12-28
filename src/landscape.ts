@@ -2,7 +2,7 @@ import park from '../runtime/parque.json'
 import bay from '../runtime/ensenada.json'
 import {waterfront} from './waterfront'
 import {beachDetails,beachHeight} from './beach'
-import {environment} from './environment'
+import {environment,atmosphereSettings} from './environment'
 import {promenadeRail} from './promenade'
 import {coastFinish} from './coast'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -24,6 +24,8 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   }).join('\n')
   const shore = 'float shore(float z){if(z<'+s.coast[0]![1].toFixed(5)+')return '+
     s.west+';'+edge+'return '+s.east+';}'
+  const query=typeof location==='undefined'?'':location.search
+  const {sun}=atmosphereSettings(query)
   function mesh(name:string,positions:number[],indices:number[],body?:string) {
     const m = new Mesh(name,scene)
     const vd = new VertexData()
@@ -40,6 +42,7 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
       void main(){p=position;n=normal;gl_Position=worldViewProjection*vec4(position,1.);}`
     const fragmentSource = `precision highp float;
       varying vec3 p,n;
+      uniform vec3 solarDirection;
       ${shore}
       void main(){
         float d=shore(p.z)-p.x;
@@ -48,7 +51,8 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
         gl_FragColor=vec4(color,1.);
       }`
     const material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},
-      {attributes:['position','normal'],uniforms:['worldViewProjection']})
+      {attributes:['position','normal'],uniforms:['worldViewProjection','solarDirection']})
+    material.setVector3('solarDirection',sun)
     material.backFaceCulling=false
     m.material=material
     return m
@@ -61,11 +65,11 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   }).join('\n')
   const land=mesh('DSM',s.positions,data.dem.indices,`
     if(d>0. || p.x<${w} || p.x>${e} || p.z<${b}) discard;
-    float sun=max(0.,dot(normalize(n),normalize(vec3(-.65,.78,.4))));
+    float sun=max(0.,dot(normalize(n),solarDirection));
     color=mix(vec3(.78,.73,.54),vec3(.48,.63,.39),smoothstep(0.,10.,p.y));
     color=mix(color,vec3(.23,.43,.31),smoothstep(10.,49.,p.y))*(.62+.55*sun);`)
   const lake=mesh('Lago OSM',[w,0,n,w,0,b,e,0,n,e,0,b],[0,1,2,2,1,3])
-  environment(scene,lake,shore,distances,w,n,typeof location==='undefined'?'':location.search)
+  environment(scene,lake,shore,distances,w,n,e,b,query)
   // Cierre visual entre la superficie plana y las caras del DSM en el corte OSM.
   const wall:number[]=[], faces:number[]=[]
   for (const [x,z] of s.split(coast)) {

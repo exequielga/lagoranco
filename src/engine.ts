@@ -1,7 +1,7 @@
 import './sectorAssets'
 import {parkDetails} from './park'
 import {railway} from './railway'
-import {mobile} from './player/touch'
+import {graphics,initialLevel,qualityControls} from './quality'
 import {installAudio} from './audioMenu'
 import {surfaceDetail} from './coast'
 import {atmosphereSettings} from './environment'
@@ -10,7 +10,7 @@ import {sculpture} from './sculpture'
 import {installFair} from './fair'
 import {installPatio} from './patio'
 import {furniture} from './furniture'
-import {vegetation} from './vegetation'
+import {vegetation,finishVegetation} from './vegetation'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { createWorld } from './world'
 import { controls } from './input'
@@ -25,12 +25,10 @@ import { installPier } from './pier'
 export function start(canvas: HTMLCanvasElement) {
   const request = new AbortController()
   let engine: Engine | undefined
-  let resize: ResizeObserver | undefined
 
   function dispose() {
     if (request.signal.aborted) return
     request.abort()
-    resize?.disconnect()
     engine?.stopRenderLoop()
     engine?.dispose()
   }
@@ -48,17 +46,10 @@ export function start(canvas: HTMLCanvasElement) {
   async function init() {
     const sector = await loadSector('muelle-costanera', request.signal)
     if (request.signal.aborted) return
-    const renderer = engine = new Engine(canvas, true, {}, !mobile())
-    const fit=()=>{
-      if(mobile()){
-        const pixels=canvas.clientWidth*canvas.clientHeight
-        const budget=[650000,1050000,1600000][atmosphereSettings(location.search).tier]!
-        renderer.setHardwareScalingLevel(Math.max(1/devicePixelRatio,Math.sqrt(pixels/budget)))
-      }
-      renderer.resize()
-    }
-    fit()
+    const renderer = engine = new Engine(canvas, true, {}, false)
+    graphics.detail=graphics.level=initialLevel(location.search)
     const world = createWorld(renderer)
+    qualityControls(world.scene,canvas,request.signal)
     world.select(sector)
     installAudio(world.scene,request.signal)
     world.scene.clearColor.set(0,0,0,0)
@@ -82,15 +73,14 @@ export function start(canvas: HTMLCanvasElement) {
     if(request.signal.aborted)return
     parkDetails(world.scene,model)
     railway(world.scene,model,sector.buildings,atmosphereSettings(location.search).tier)
-    surfaceDetail(world.scene,atmosphereSettings(location.search).tier)
+    finishVegetation(world.scene,model)
+    surfaceDetail(world.scene)
     const inspect=controls(world.camera,canvas,sector,model)
     const walk=pedestrian(world.scene,canvas,sector.manifest.jugable.xz,request.signal)
     diagnostics(world.scene,sector,model,mode=>{
       walk(mode)
       if(mode!=='explorar') inspect(mode)
     },request.signal)
-    resize = new ResizeObserver(fit)
-    resize.observe(canvas)
     const wardrobe=document.querySelector<HTMLDialogElement>('#wardrobe')!
     renderer.runRenderLoop(() => {
       if(wardrobe.open)return

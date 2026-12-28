@@ -1,3 +1,4 @@
+import {graphics} from '../quality'
 import type { Scene } from '@babylonjs/core/scene'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -24,10 +25,11 @@ export function contactShadow(scene:Scene,ground:(x:number,z:number)=>number|und
       varying vec2 coord;
       uniform vec2 center;
       uniform vec3 j[11];
+      uniform float precisionBlend;
       float segment(vec3 a,vec3 b,float width){
         vec2 d=b.xy-a.xy,p=coord-a.xy;
         float t=clamp(dot(p,d)/max(dot(d,d),.0001),0.,1.);
-        float blur=.035+.055*mix(a.z,b.z,t);
+        float blur=mix(.055,.027,precisionBlend)+.068*mix(a.z,b.z,t);
         return 1.-smoothstep(width-blur,width+blur,length(p-d*t));
       }
       void main(){
@@ -39,9 +41,12 @@ export function contactShadow(scene:Scene,ground:(x:number,z:number)=>number|und
         body=max(body,max(segment(j[3],j[4],.068),segment(j[5],j[6],.068)));
         ${lite?'':`body=max(body,max(segment(j[1],j[7],.07),segment(j[1],j[9],.07)));
         body=max(body,max(segment(j[7],j[8],.06),segment(j[9],j[10],.06)));`}
-        shade=max(shade,.36*body);`:''}
+        shade=max(shade,.32*body);
+        vec2 left=coord-j[4].xy,right=coord-j[6].xy;
+        float support=max(exp(-62.*dot(left,left)-7.*j[4].z),exp(-62.*dot(right,right)-7.*j[6].z));
+        shade+=precisionBlend*.24*support;`:''}
         gl_FragColor=vec4(.055,.08,.12,shade);}`
-  },{attributes:['position'],uniforms:['worldViewProjection','center','j'],needAlphaBlending:true})
+  },{attributes:['position'],uniforms:['worldViewProjection','center','j','precisionBlend'],needAlphaBlending:true})
   material.backFaceCulling=false
   material.disableDepthWrite=true
   material.zOffset=-2
@@ -61,6 +66,7 @@ export function contactShadow(scene:Scene,ground:(x:number,z:number)=>number|und
     if(mesh.isEnabled()!==visible)mesh.setEnabled(visible)
     if(!visible)return
     const base=ground(p.x,p.z)??p.y
+    material.setFloat('precisionBlend',Math.min(1,graphics.detail*.5))
     material.setVector2('center',center.set(p.x,p.z))
     if(full){
       for(let i=0;i<(lite?7:11);i++){

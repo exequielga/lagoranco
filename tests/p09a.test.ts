@@ -1,3 +1,4 @@
+import {Governor,initialLevel} from '../src/quality'
 import {expect,test} from 'vitest'
 import {atmosphereSettings,mirrorSize} from '../src/environment'
 
@@ -21,4 +22,25 @@ test('calidad y sol de tarde en coordenadas este, norte',()=>{
   expect(atmosphereSettings('?calidad=alto').resolution).toBe(768)
   expect(atmosphereSettings('?altura=NaN&azimut=x').sun).toEqual(opts.sun)
   expect(atmosphereSettings('?azimut=90&altura=30').sun.y).toBeCloseTo(.5)
+})
+
+test('perfiles, histéresis y recuperación automática',()=>{
+  expect(initialLevel('?calidad=ultra')).toBe(3)
+  expect(atmosphereSettings('?calidad=ultra').resolution).toBe(1024)
+  function device(touch:boolean){
+    const governor=new Governor(touch)
+    let level=1
+    return (fps:number,seconds:number)=>{
+      for(let i=0;i<fps*seconds;i++)level=governor.sample(1000/fps,level)
+      return level
+    }
+  }
+  const pc=device(false),phone=device(true)
+  expect(pc(40,6)).toBe(1)
+  expect(pc(40,2)).toBe(0)
+  expect(pc(60,40)).toBe(0)
+  expect(pc(60,32)).toBe(1)
+  expect(phone(32,20)).toBe(1)
+  expect(phone(60,12)).toBe(2)
+  expect(phone(20,10)).toBe(1)
 })

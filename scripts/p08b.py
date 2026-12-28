@@ -1,5 +1,5 @@
 """P08B. Geometría y mapas propios, metros. Ejecutar desde la raíz."""
-import json, struct, zlib, math, random
+import json, struct, zlib, math, random, sys
 from pathlib import Path
 import numpy as np
 from shapely.geometry import Point, Polygon
@@ -38,7 +38,13 @@ def tex(name,rgba,mask=False):
 y,x=np.mgrid[:256,:256]
 bark=1+.15*np.sin(.34*x+np.sin(y*.067+x*.12))+.105*np.sin(x*1.42+y*.08)+np.random.default_rng(12).normal(0,.06,x.shape)
 im=np.full((256,256,4),255,np.uint8)
-im[:,:,:3]=bark[:,:,None]*[119,93,69]
+# Surcos de corteza y líquenes, en coordenadas periódicas del tronco.
+phase=x*math.tau/256
+height=y*math.tau/256
+groove=np.sin(23*phase+1.2*np.sin(3*height+phase*5)+.55*np.cos(7*height))
+lichen=np.clip((np.sin(phase*8+height*3)+np.cos(height*9-phase*3)+bark-2.38)*1.5,0,1)
+bark=bark*(1-.33*np.clip((groove-.62)*3,0,1))+.07*np.sin(55*phase+height)
+im[:,:,:3]=np.clip(bark[:,:,None]*[111,88,68]+lichen[:,:,None]*[46,61,46],0,255)
 tex("Corteza",im)
 # Racimos con nervio central y hojas individuales en máscara de corte.
 im[:]=[141,169,77,0]
@@ -51,7 +57,10 @@ for i in range(24):
         t=R(-1.5,1.5)
         dx=x-cx-u;dy=y-cy-v
         mask=((dx*math.cos(t)-dy*math.sin(t))/R(3,7))**2+((dy*math.cos(t)+dx*math.sin(t))/R(8,17))**2<1
-        im[mask]=[R(92,156),R(140,186),R(49,88),255]
+        tint=np.array([R(92,156),R(140,186),R(49,88)])
+        vein=np.abs(dx[mask]*math.cos(t)-dy[mask]*math.sin(t))
+        im[mask,:3]=np.clip(tint*(1.14-.038*vein[:,None]+.12*(vein[:,None]<.65)),0,255)
+        im[mask,3]=255
 tex("Follaje",im,True)
 def reset():
     global p,n,uv,col,ix
@@ -102,6 +111,14 @@ for name in ["parque","colgante"]:
                 bend=(end+tip)*.5+up*.42
                 if not low:limb([end,bend,tip],[.067,.038,.014],4)
                 clusters.append((tip,side,R(.61,1)))
+        if not low:
+            # Raíces acanaladas y ramillas entre las horquillas y racimos existentes.
+            for i in range(6):
+                d=radial(i*2.4)
+                limb([up*.93+radial(2)*.1+d*.21,up*.17+d*.36,d*.56-up*.08],[.095,.14,.055],5)
+            for i,(tip,side,shade) in enumerate(clusters):
+                fork=side*.36+radial(i*2.4)*.25
+                limb([tip,tip+fork*.61+up*.09,tip+fork-up*(.54 if droop else .13)],[.024,.014,.004],3)
         save(tag+"Tronco",0)
         for tip,side,shade in clusters:
             for i in range(3 if low else 9):
@@ -109,19 +126,27 @@ for name in ["parque","colgante"]:
                 c=tip+radial(a)*R(.05,.91)+up*R(-.56,.63)
                 size=2.55 if low else 1.85
                 card(c,radial(a+1.57)*size,(up+radial(a)*R(-.92,.92))*size,shade)
+            if not low:
+                # Una capa interior de brotes inclinados cierra los huecos vistos desde abajo.
+                card(tip*.88,side*1.15,radial(a+1.1)*.78+up*.75,shade*.83)
             if droop and np.linalg.norm(tip[[0,2]])>2.5:
                 for j in range(3 if low else 5):
                     a=R(0,math.tau)
                     c=tip+radial(a)*R(.05,1.32)
                     length=min(c[1]-2.4,R(1.3,4.15))
                     for k in range(3):
-                        card(c-up*length*(k+.48)/3,radial(a+1.57)*(.88 if low else .57),up*(length*.52)+side*.13,shade*.88)
+                        drift=side*(.13*math.sin((k+1)*.83+a))
+                        card(c+drift-up*length*(k+.48)/3,radial(a+1.57)*(.88 if low else .57),up*(length*.52)+side*.13,shade*.88)
+                    if not low:
+                        card(c-side*.12-up*(length*.68),side*.29,up*(length*.72)+radial(a)*.14,shade)
         if not low:dimensions[name]=[round(max(q[1] for q in p),2),round(max(np.ptp(p,axis=0)[[0,2]]),2)]
         save(tag+"Hojas",1)
 doc["buffers"]=[dict(byteLength=len(buf))]
 js=json.dumps(doc,separators=(",",":")).encode()
 js+=b" "*(-len(js)%4)
 (root/"vegetacion.glb").write_bytes(struct.pack("<4sIII4s",b"glTF",2,28+len(js)+len(buf),len(js),b"JSON")+js+struct.pack("<I4s",len(buf),b"BIN\0")+buf)
+if "--model-only" in sys.argv:
+    sys.exit(0)
 parts=read("p05.json")["meshes"]
 def region(k):
     a=parts[k];idx=a["indices"]
