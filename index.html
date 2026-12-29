@@ -45,6 +45,9 @@
 <label>Correr al máximo recorrido<input id="autoRun" type="checkbox"></label>
 </div>
 <label>Calidad gráfica<select id="quality"><option value="auto">Automático</option><option value="bajo">Bajo</option><option value="medio">Medio</option><option value="alto">Alto</option><option value="ultra">Ultra</option></select></label>
+<label>Ciclo de 24 minutos<input id="dayCycle" type="checkbox" checked></label>
+<label>Hora <span id="clockLabel">17:00</span><input id="dayHour" type="range" min="0" max="23.99" step="0.01" value="17"></label>
+<label>Clima<select id="climate"><option value="auto">Automático</option><option value="clear">Despejado</option><option value="partial">Parcialmente nublado</option><option value="overcast">Cubierto</option><option value="rain">Lluvia</option><option value="fog">Neblina</option></select></label>
 <button id="soundOptions" aria-expanded="false" aria-controls="mixer">Audio</button>
 <div id="mixer" hidden></div>
 <small id="audioNotice" role="status" hidden></small>

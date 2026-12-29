@@ -1,3 +1,5 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector'
+import {hourStep,sunAt} from '../src/cycle'
 import {Governor,initialLevel} from '../src/quality'
 import {expect,test} from 'vitest'
 import {atmosphereSettings,mirrorSize} from '../src/environment'
@@ -22,6 +24,18 @@ test('calidad y sol de tarde en coordenadas este, norte',()=>{
   expect(atmosphereSettings('?calidad=alto').resolution).toBe(768)
   expect(atmosphereSettings('?altura=NaN&azimut=x').sun).toEqual(opts.sun)
   expect(atmosphereSettings('?azimut=90&altura=30').sun.y).toBeCloseTo(.5)
+})
+
+test('ciclo austral continuo al cruzar medianoche y mediodía al norte',()=>{
+  const sun=(hour:number)=>sunAt(hour,Vector3.Zero())
+  expect(hourStep(23,1)).toBe(2)
+  expect(hourStep(1,23)).toBe(-2)
+  expect(Vector3.Distance(sun(0),sun(24))).toBeLessThan(1e-8)
+  expect(sun(0).y).toBeLessThan(0)
+  expect(sun(7).x).toBeGreaterThan(0)
+  expect(sun(13).z).toBeGreaterThan(0)
+  expect(sun(19).x).toBeLessThan(0)
+  for(let h=0;h<24;h+=.25)expect(sun(h).length()).toBeCloseTo(1)
 })
 
 test('perfiles, histéresis y recuperación automática',()=>{

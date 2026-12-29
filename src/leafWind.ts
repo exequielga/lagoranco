@@ -3,6 +3,7 @@ import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type {Scene} from '@babylonjs/core/scene'
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer'
 import type {DirectionalLight} from '@babylonjs/core/Lights/directionalLight'
+import {wind} from './cycle'
 import {graphics} from './quality'
 
 // Frecuencia, recorrido lateral en metros y transmisión de luz.
@@ -12,16 +13,18 @@ const species={
 } as const
 
 // Una fase por cuadro, compartida por los LOD y las pasadas de reflexión.
-const clocks=new WeakMap<Scene,{frame:number,time:number}>()
+const clocks=new WeakMap<Scene,{frame:number,time:number,last:number}>()
 export function windTime(scene:Scene){
   let clock=clocks.get(scene)
   if(!clock){
-    clock={frame:-1,time:0}
+    clock={frame:-1,time:0,last:performance.now()}
     clocks.set(scene,clock)
   }
   if(clock.frame!==scene.getFrameId()){
     clock.frame=scene.getFrameId()
-    clock.time=performance.now()*.001
+    const now=performance.now()
+    clock.time+=Math.min(1,(now-clock.last)*.001)*wind.speed
+    clock.last=now
   }
   return clock.time
 }
@@ -41,7 +44,7 @@ export class LeafWind extends MaterialPluginBase{
   bindForSubMesh(buffer:UniformBuffer){
     const [frequency,amplitude,transmission]=species[this.speciesId]
     const d=this.sun.direction
-    buffer.updateFloat4('windParams',windTime(this.sun.getScene()),frequency,amplitude,48+graphics.detail*24)
+    buffer.updateFloat4('windParams',windTime(this.sun.getScene()),frequency,amplitude*wind.speed,48+graphics.detail*24)
     buffer.updateFloat4('leafLight',-d.x,-d.y,-d.z,transmission*this.sun.intensity)
   }
 

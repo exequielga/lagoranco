@@ -1,3 +1,5 @@
+import {airGLSL,atmosphereMap,weather} from './atmosphere'
+import {solar,climate} from './cycle'
 import {windTime} from './leafWind'
 import {waterSurface} from './waterSurface'
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
@@ -45,7 +47,7 @@ export function daylight(sun:Vector3){
   }
 }
 
-function illuminate(scene:Scene,sun:Vector3){
+export function illuminate(scene:Scene,sun=solar){
   const light=daylight(sun)
   const ambient=scene.getLightByName('ambiente')
   if(ambient){
@@ -115,28 +117,45 @@ float field(vec2 x){
   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
              mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
 }
-vec3 horizon(float depression){
-  return mix(vec3(.64,.766,.85),vec3(.124,.316,.482),1.-exp(-18.*depression));
-}
-uniform float detail;
-const vec3 haze=vec3(.81,.883,.924);
+${airGLSL}
 vec3 sky(vec3 r){
-  float y=max(r.y,0.),c=max(dot(r,sun),0.);
-  vec3 air=mix(haze,vec3(.135,.405,.682),1.-exp(-3.2*y));
-  air+=vec3(1.,.77,.46)*(.23*pow(c,9.)+.58*pow(c,260.)+2.*smoothstep(.9998,.99999,c));
-  vec2 q=r.xz*1.65/(y+.075)+vec2(.003*time,3.2);
-  float f=0.,amp=.54;
-  for(int i=0;i<8;i++){
-    float weight=clamp(min(8.,3.+2.*detail)-float(i),0.,1.);
-    if(weight<=0.)break;
-    f+=weight*amp*field(q);
-    q=mat2(1.66,1.21,-1.21,1.66)*q+7.13;
-    amp*=.49;
+  float y=max(r.y,0.),c=clamp(dot(r,sun),0.,1.);
+  vec3 edge=skyline(r);
+  if(r.y<0.)return mix(edge,vec3(.124,.316,.482)*daylightTint(),1.-exp(18.*r.y));
+  // Aproximacion de dispersion simple. Rayleigh y lobulo frontal de aerosoles.
+  float optical=1./(y+.095);
+  vec3 rayleigh=(1.-exp(-vec3(.065,.15,.32)*optical))*(.84+.16*c*c);
+  float mie=.009/pow(1.68-1.62*c,1.35);
+  vec3 air=mix(edge,sqrt(rayleigh)*vec3(.57,.98,1.29),1.-exp(-4.6*y));
+  air+=vec3(1.,.84,.65)*(mie+1.5*smoothstep(.99983,.99999,c))*smoothstep(0.,.09,y);
+  vec2 drift=weather.xy*time;
+  vec2 q=r.xz/(y+.075);
+  vec2 uv=q*.119-drift*.0014;
+  vec3 low=texture2D(climateMap,uv).rgb;
+  float f=mix(low.g,low.r,min(detail,1.));
+  vec2 highUV=mat2(.13,.071,-.041,.24)*q-drift*.00064;
+  float veil=texture2D(climateMap,highUV+low.g*.062).r;
+  air=mix(air,vec3(.96,.972,.996),.38*smoothstep(.45,.78,veil)*smoothstep(.02,.19,y));
+  if(detail>1.)f+=min(detail-1.,1.)*.16*(texture2D(climateMap,uv*3.81+drift*.0007).r-.5);
+  float cover=smoothstep(.45,.63,f+weather.z-.5)*smoothstep(.017,.112,y);
+  float side=texture2D(climateMap,uv+sun.xz*.023).g;
+  float light=clamp(.72-1.38*(f-.56)+.86*(f-side)+.17*c,0.,1.);
+  float dusk=1.-smoothstep(.0,.29,abs(sun.y));
+  air+=vec3(.45,.125,.022)*dusk*exp(-6.*y)*(.24+.76*c);
+  vec3 night=mix(vec3(.073,.115,.198),vec3(.009,.021,.065),smoothstep(0.,.72,y));
+  if(climate.x<1.){
+    vec2 stars=r.xz/(1.+y)*420.;
+    float seed=hash(floor(stars));
+    float star=smoothstep(.991,.999,seed)*(1.-smoothstep(.06,.46,length(fract(stars)-.5)));
+    night+=star*smoothstep(.02,.26,y)*.79;
+    float moon=max(0.,-dot(r,sun));
+    night+=vec3(.81,.90,1.)*(smoothstep(.99987,.99997,moon)+.16*pow(moon,190.));
   }
-  float cover=smoothstep(.436,.685,f)*smoothstep(.012,.145,y);
-  float rim=1.-smoothstep(.45,.67,f);
-  float light=clamp(.82-1.31*(f-.54)+.22*c+.21*rim-.14*(1.-y),0.,1.);
-  return mix(air,mix(vec3(.49,.586,.71),vec3(1.,.986,.945),light),cover);
+  vec3 clouds=mix(vec3(.46,.546,.653),vec3(1.,.979,.942),light)*daylightTint();
+  clouds*=1.-.30*smoothstep(.56,.94,weather.z);
+  vec3 skyColor=mix(mix(night,air,climate.x),clouds,cover);
+  return mix(skyColor,edge,climate.z*.78+(1.-climate.z*.78)*(1.-smoothstep(0.,.047,y)));
+
 }
 `
 const vertexSource=`
@@ -160,13 +179,15 @@ vec3 radiance(vec3 dir){
   vec4 sampleHDR=textureCube(lakeEnv,mat3(skyRotation)*dir);
   vec3 light=sampleHDR.rgb;
   if(encoding>.5)light=pow(light,vec3(2.2))/max(sampleHDR.a,.0039);
-  return sqrt(light/(.93+.52*light));
+  vec3 ibl=sqrt(light/(.93+.52*light));
+  float weight=.32+.12*min(2.,detail);
+  return mix(ibl*daylightTint(),sky(dir),mix(1.,weight,climate.x));
 }
 
 void main(){
   if(p.x>=limits.x&&p.x<=limits.z&&p.z>=limits.w&&p.z<=limits.y&&shore(p.z)<=p.x)discard;
   float range=distance(eye,p);
-  vec3 distant=mix(vec3(.12,.32,.47),vec3(.65,.78,.89),1.-exp(-range*.00011));
+  vec3 distant=mix(vec3(.233,.413,.554)*daylightTint(),skyline(normalize(p-eye)),1.-exp(-range*.000104*weather.w));
   if(range>218.){gl_FragColor=vec4(distant,1.);return;}
   float dist=1000.;
   DISTANCES
@@ -182,7 +203,8 @@ void main(){
   vec2 ripple=wind*vec2(6.7,2.6)-time*vec2(1.37,.23);
   slope+=.105*(vec2(field(ripple+bend),field(ripple.yx*1.31-bend))-.5);
   if(detail>0.)slope+=min(1.,detail)*fine*.064*(vec2(field(ripple*3.3),field(q*17.+time*.9))-.5);
-  slope*=.55+.65*gust;
+  slope*=(.55+.65*gust)*(1.+.48*climate.y);
+  if(climate.y>.01)slope+=fine*climate.y*.062*(vec2(field(q*12.+time*4.),field(q*18.-time*5.))-.5);
 
   vec2 uvBed=(q-contactBounds.xy)*contactBounds.z;
   float contact=texture2D(bedMap,uvBed).r*step(max(abs(uvBed.x-.5),abs(uvBed.y-.5)),.5);
@@ -217,33 +239,38 @@ void main(){
     float rays=(1.-lattice)*(.4+.6*stone.z)*sun.y;
     body=mix(body,gravel*vec3(.82,1.,.98)+.21*rays,.81*clearWater);
   }
-  vec3 color=mix(body,env,.09+.82*fresnel);
+  vec3 color=mix(body*daylightTint(),env,.09+.82*fresnel);
   float shine=max(dot(reflected,sun),0.);
-  color+=vec3(1.,.87,.62)*(.13*pow(shine,36.)+1.9*pow(shine,760.));
+  color+=vec3(1.,.87,.62)*climate.x*(1.-smoothstep(.48,.88,weather.z))*(.13*pow(shine,36.)+1.9*pow(shine,760.));
+  color+=vec3(.34,.51,.76)*(1.-climate.x)*pow(max(0.,-dot(reflected,sun)),370.)*(1.-weather.z);
+  color=mix(color,skyline(-view),1.-exp(-range*.005*climate.z));
   color+=.033*max(0.,wash+rings)*fine;
   gl_FragColor=vec4(mix(color,distant,smoothstep(75.,218.,range)),1.-.31*clearWater*(1.-fresnel));
 }
 `
 
 export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,west:number,north:number,east:number,south:number,query:string){
-  const {sun}=atmosphereSettings(query)
+  const sun=solar.copyFrom(atmosphereSettings(query).sun)
   const cube=typeof window!=='undefined'?installRadiance(scene,sun):null
   const dome=CreateBox('Atmosfera',{size:80000},scene)
   dome.infiniteDistance=true
   dome.isPickable=false
   function shader(name:string,body:string,blend=false){
     const mat=new ShaderMaterial(name,scene,{vertexSource,fragmentSource:common+body},{
-      attributes:['position'],uniforms:['worldViewProjection','eye','sun','time','viewport','limits','detail','contactBounds','skyRotation','encoding'],
-      samplers:blend?['mirrorMap','bedMap','lakeEnv']:[],needAlphaBlending:blend})
+      attributes:['position'],uniforms:['worldViewProjection','eye','sun','time','viewport','limits','detail','weather','climate','contactBounds','skyRotation','encoding'],
+      samplers:blend?['mirrorMap','bedMap','lakeEnv','climateMap']:['climateMap'],needAlphaBlending:blend})
     mat.backFaceCulling=false
     mat.setVector3('sun',sun)
+    mat.setTexture('climateMap',atmosphereMap(scene))
+    mat.setVector4('weather',weather)
+    mat.setVector4('climate',climate)
     return mat
   }
   const skyMat=shader('Cielo',`
     void main(){
       vec3 dir=normalize(p);
       vec3 c=sky(dir);
-      if(dir.y<0.)c=horizon(-dir.y);
+
       gl_FragColor=vec4(c,1.);
     }`)
   skyMat.disableDepthWrite=true
@@ -267,6 +294,10 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
   const viewport=new Vector2()
   scene.onBeforeRenderObservable.add(()=>{
     const e=scene.getEngine(),t=windTime(scene)
+    if(cube?.isReady()){
+      cube.rotationY=-66*Math.PI/180-Math.atan2(sun.x,sun.z)
+      lakeMat.setMatrix('skyRotation',cube.getReflectionTextureMatrix())
+    }
     viewport.set(e.getRenderWidth(),e.getRenderHeight())
     for(const mat of [skyMat,lakeMat]){
       mat.setVector3('eye',scene.activeCamera!.globalPosition)
@@ -276,7 +307,6 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
     }
   })
   scene.onBeforeRenderObservable.addOnce(()=>{
-    illuminate(scene,sun)
     const bed=waterSurface(scene)
     lakeMat.setTexture('bedMap',bed.texture)
     lakeMat.setVector3('contactBounds',bed.limits)
@@ -294,6 +324,8 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
     reflection.renderList=[]
     const previous=Matrix.Identity(),projection=Matrix.Identity(),eye=Vector3.Zero()
     const planes=Frustum.GetPlanes(previous)
+    const reflectedSun=sun.clone()
+    let reflectedRain=0,reflectedFog=0,reflectedCloud=0
     let lastCamera:typeof scene.activeCamera=null
     let dirty=true,skipped=false,visible=false,warmup=4
     scene.onNewMeshAddedObservable.add(()=>{dirty=true})
@@ -322,6 +354,14 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
         dirty=true
       }
       const position=camera.globalPosition
+      if(Vector3.DistanceSquared(reflectedSun,sun)>.00045||Math.abs(reflectedRain-climate.y)>.1||
+         Math.abs(reflectedFog-climate.z)>.08||Math.abs(reflectedCloud-weather.z)>.12){
+        reflectedSun.copyFrom(sun)
+        reflectedRain=climate.y
+        reflectedFog=climate.z
+        reflectedCloud=weather.z
+        dirty=true
+      }
       const jump=dirty||camera!==lastCamera||!projection.equals(lens)||warmup>0
       if(warmup>0)warmup--
       const travel=Vector3.DistanceSquared(eye,position)

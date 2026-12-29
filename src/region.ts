@@ -1,3 +1,5 @@
+import {airGLSL,atmosphereMap,weather} from './atmosphere'
+import {graphics} from './quality'
 import {Frustum} from '@babylonjs/core/Maths/math.frustum'
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector'
 import {BoundingBox} from '@babylonjs/core/Culling/boundingBox'
@@ -8,11 +10,12 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial'
 import type {Scene} from '@babylonjs/core/scene'
 import type {Surface} from './surface'
+import {solar,climate} from './cycle'
 import {atmosphereSettings} from './environment'
 
 export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:string){
   let cursor=0
-  const sun=atmosphereSettings(query).sun
+  const sun=scene.getMeshByName('Lago OSM')?solar:atmosphereSettings(query).sun
   for(const water of [true,false]){
     const header=new Uint32Array(buffer,cursor,2)
     const count=header[0]!,size=header[1]!
@@ -36,6 +39,14 @@ export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:st
         p[i+1]=gap<.001?s.height(x,z):p[i+1]!-s.level
       }
     }
+    if(!water){
+      const normals=new Float32Array(p.length)
+      VertexData.ComputeNormals(p,faces,normals)
+      for(let i=0;i<normals.length;i+=3){
+        if(normals[i+1]!<0)for(let k=i;k<i+3;k++)normals[k]=-normals[k]!
+      }
+      data.normals=normals
+    }
     data.positions=p
     data.indices=faces
     const mesh=new Mesh(water?'Lago exterior OSM':'Relieve GLO-30',scene)
@@ -47,38 +58,54 @@ export function regionalMeshes(scene:Scene,s:Surface,buffer:ArrayBuffer,query:st
     if(lake){mesh.material=lake;continue}
     const mat=new ShaderMaterial(mesh.name,scene,{
       vertexSource:`precision highp float;
-        attribute vec3 position;
+        attribute vec3 position,normal;
         uniform mat4 worldViewProjection;
-        varying vec3 point;
-        void main(){point=position;gl_Position=worldViewProjection*vec4(position,1.);}`,
+        varying vec3 point,terrainNormal;
+        void main(){terrainNormal=normal;point=position;gl_Position=worldViewProjection*vec4(position,1.);}`,
       fragmentSource:`precision highp float;
-        varying vec3 point;
+        varying vec3 point,terrainNormal;
         uniform vec3 eye,sun;
+        ${airGLSL}
         void main(){
           float d=length(eye-point);
-          vec3 haze=vec3(.65,.78,.89);
+          vec3 haze=skyline(normalize(point-eye));
           #ifdef WATER
           vec3 color=mix(vec3(.12,.32,.47),haze,1.-exp(-d*.00011));
           #else
-          vec3 n=normalize(cross(dFdx(point),dFdy(point)));
-          if(n.y<0.)n=-n;
-          // Tintes visuales por pendiente y exposicion. Sin clasificacion de cobertura.
+          vec3 n=normalize(terrainNormal);
           float slope=1.-clamp(n.y,0.,1.);
           float light=max(dot(n,sun),0.);
-          vec3 forest=mix(vec3(.115,.218,.161),vec3(.285,.363,.218),.65*light+.3*n.y);
-          vec3 stone=vec3(.42,.414,.388);
-          vec3 color=mix(forest,stone,smoothstep(.17,.48,slope));
-          float mottling=sin(point.x*.022+sin(point.z*.014))*sin(point.z*.033+point.x*.018);
-          color*=(.55+.63*light)*(1.+.064*mottling*(1.-smoothstep(2500.,11000.,d)));
-          vec3 air=mix(vec3(.26,.438,.643),haze,smoothstep(1800.,46500.,d));
-          color=mix(color,air,1.-exp(-d*.000053));
+          vec2 uv=point.xz+point.y*vec2(.32,-.49);
+          float grove=texture2D(climateMap,uv*.00043).r;
+          float leaf=texture2D(climateMap,mat2(.0031,.0019,-.0019,.0031)*uv+grove*.13).r;
+          float lod=1.-smoothstep(600.,3800.+detail*2200.,d);
+          float tint=mix(grove,.47*grove+.53*leaf,lod);
+          if(detail>0.&&lod>0.)tint+=lod*min(1.,detail)*.27*(texture2D(climateMap,uv*.023).r-.5);
+          // Tintes por altura relativa y pendiente, sin clasificar especies.
+          float upland=smoothstep(180.,1450.,point.y);
+          vec3 forest=mix(vec3(.082,.166,.111),vec3(.338,.425,.219),smoothstep(.23,.79,tint));
+          forest=mix(forest,vec3(.151,.236,.209),upland*.52);
+          vec3 stone=mix(vec3(.298,.321,.322),vec3(.53,.497,.443),tint);
+          vec3 color=mix(forest,stone,smoothstep(.13,.48,slope+.17*upland+.18*(grove-.5)));
+          color*=(.59+.69*light)*(.82+.36*tint);
+          float mist=exp(-max(0.,point.y)*.0045);
+          float depth=d*(.000041+.000023*mist)*weather.w;
+          vec3 air=mix(vec3(.33,.506,.682),haze,smoothstep(2400.,39800.,d));
+          color=mix(color*daylightTint(),air*mix(daylightTint(),vec3(1.),smoothstep(2400.,39800.,d)),1.-exp(-depth));
+          color=mix(color,haze,1.-exp(-d*.005*climate.z));
           #endif
           gl_FragColor=vec4(color,1.);
         }`
-    },{attributes:['position'],uniforms:['worldViewProjection','sun','eye'],defines:water?['#define WATER']:[]})
+    },{attributes:water?['position']:['position','normal'],samplers:['climateMap'],uniforms:['worldViewProjection','sun','eye','weather','detail','climate'],defines:water?['#define WATER']:[]})
     mat.backFaceCulling=false
     mat.setVector3('sun',sun)
-    mat.onBindObservable.add(()=>mat.setVector3('eye',scene.activeCamera!.globalPosition))
+    mat.setTexture('climateMap',atmosphereMap(scene))
+    mat.setVector4('weather',weather)
+    mat.setVector4('climate',climate)
+    scene.onBeforeRenderObservable.add(()=>{
+      mat.setFloat('detail',graphics.detail)
+      mat.setVector3('eye',scene.activeCamera!.globalPosition)
+    })
     mesh.material=mat
   }
 }

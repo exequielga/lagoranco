@@ -1,5 +1,6 @@
 import type {Scene} from '@babylonjs/core/scene'
 import type {AudioManager} from './audio'
+import {wind,climate} from './cycle'
 import waves from '../runtime/audio/oleaje.mp3?url&no-inline'
 import stones from '../runtime/audio/guijarros.mp3?url&no-inline'
 import leaves from '../runtime/audio/follaje.mp3?url&no-inline'
@@ -79,7 +80,8 @@ export function soundscape(scene:Scene,audio:AudioManager,signal:AbortSignal){
     for(const z of zones){
       if(z.url===waves&&z!==zones[0])continue
       const {point,distance}=z.url===waves?location:nearest(ear,z.points,z.url===leaves)
-      const gain=z.url===waves?strength*Math.max(9,distance):z.gain*Math.min(1,Math.max(0,(z.reach-distance)/12))
+      const baseGain=z.url===waves?strength*Math.max(9,distance):z.gain*Math.min(1,Math.max(0,(z.reach-distance)/12))
+      const gain=baseGain*(z.url===leaves?wind.speed:.72+.28*wind.speed)
       if(distance>(z.url===waves?62:z.reach+8)){
         if(z.voice){
           z.voice.stop(.35)
@@ -100,7 +102,7 @@ export function soundscape(scene:Scene,audio:AudioManager,signal:AbortSignal){
         }).catch(()=>{z.retry=now+30;warn()}).finally(()=>z.loading=false)
       }
     }
-    if(now<birdAt)return
+    if(now<birdAt||climate.x<.32||climate.y>.65)return
     birdAt=now+17+Math.random()*34
     const nearby=crowns.filter(p=>Math.hypot(ear.x-p.x,ear.z-p.z)<60)
     const perched=nearby.length>0&&(lastBird!==sparrow)

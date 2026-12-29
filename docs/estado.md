@@ -468,3 +468,35 @@ Edge SwiftShader, revisionPie, cuatro cuadros de calentamiento y siete medidos p
 | Bajo táctil emulado 560×390 | 438,8 → 464,2 | 120,2 → 120,2 | 532 → 569 | 111,6 → 111,6 |
 
 Aumentó el tiempo por cuadro en software. Pendiente medir en GPU física y móvil real. 52 pruebas aprobadas (excluida copia .g01-check), typecheck y build correctos.
+
+## P12E.11 — Atmósfera y relieve
+
+Dispersión simple aproximada, dos capas de nubes con viento y bruma progresiva compartida por cielo, lago y relieve. El agua combina el cielo dinámico con el IBL prefiltrado existente. Viento, cobertura, bruma y dirección solar parametrizados para evolución futura. El HDR sigue fijo, sin ciclo automático. Normales suavizadas y tintes de vegetación y roca por pendiente y altura relativa sobre GLO-30 P09B.1, sin alterar vértices ni atribuir cobertura botánica medida. LOD de sombreado por distancia y perfil, textura procedural propia de 256² con mipmaps. Sin dependencias ni licencias nuevas.
+
+Revisión de ambos muelles, playa, mirador y aérea en Edge SwiftShader con el protocolo P12E.10. Promedios antes → después.
+
+| Perfil | ms/cuadro fijo | llamadas fijas | ms en movimiento | llamadas en movimiento |
+|---|---:|---:|---:|---:|
+| Alto 720×460 | 769,2 → 779,4 | 122,4 → 122,4 | 1191 → 1065 | 219,1 → 219,1 |
+| Bajo táctil emulado 560×390 | 464,2 → 505,4 | 120,2 → 120,2 | 569 → 644 | 111,6 → 111,6 |
+
+Mayor coste en móvil emulado. Sin medición física. Pasaron 52 pruebas del proyecto (excluida copia .g01-check), typecheck y build.
+
+## P12E.12 — Acabado de cámara
+
+Una pasada Babylon.js compartida entre cámaras de escena. ACESFitted del motor al 43 % sobre color linealizado, corrección de saturación, nitidez local y bloom por luminancia. Filtrado direccional y MSAA según perfil, resolución y dispositivo. HTML y vestuario independientes. SSAO2 omitido por falta de margen en Alto. Sin recursos externos nuevos.
+
+Edge SwiftShader, protocolo P12E.10 repetido antes y después. Cinco vistas fijas y movimiento junto al muelle chico.
+
+| Perfil | ms/cuadro fijo | llamadas fijas | ms en movimiento | color del posprocesado |
+|---|---:|---:|---:|---:|
+| Alto | 816 → 868,8 | 122,4 → 123,4 | 1067 → 1181 | 0 → 7,97 MiB |
+| Bajo táctil emulado | 497,2 → 133,2 | 120,2 → 121,2 | 650 → 146 | 0 → 0,50 MiB |
+
+Estimación de color según destinos observados, 720×290 RGBA16F con cuatro muestras y textura resuelta, 560×233 RGBA8 simple. Excluye profundidad, búfer del navegador y memoria total de GPU. Se retiró MSAA del lienzo. En Bajo mejora el tiempo a costa de aliasing residual en barrotes lejanos. Sin prueba en GPU física. 52 pruebas del proyecto aprobadas (excluida copia .g01-check), typecheck y build correctos.
+
+## P12E.13 — Ciclo solar y clima
+
+Día automático de 24 minutos, hora manual y cinco climas con transición gradual cada 150 s en automático. Se guardan modo, hora seleccionada y clima en ranco.cycle. Trayectoria estival aproximada a 40,32° S, luna opuesta y estrellas procedurales, sin efemérides. IBL local rotado y atenuado. Sombras estáticas actualizadas por umbral angular y reflejos por cambios de luz y clima. Emisión de faroles, cristales y cubierta opalina sin luces puntuales adicionales. Lluvia en pantalla sin oclusión por techos, humedad PBR residual y viento compartido con vegetación y lago. El audio regula oleaje, follaje y aves con las grabaciones existentes, sin pista de lluvia ni recursos externos nuevos.
+
+Edge SwiftShader, siete cuadros por condición. Alto 720×290 y Bajo táctil emulado 560×233. Desde muelle chico, despejado 926/161 ms, lluvia 1142/175 ms, neblina 1125/167 ms y cubierto 1132/158 ms. Desde ensenada, anochecer 810/143 ms y noche 857/136 ms. Comprobados avance automático, transiciones manuales, encendido y restauración de medianoche despejada al recargar. Sin ciclo completo en tiempo real ni GPU física. 53 pruebas aprobadas (excluida copia .g01-check), typecheck y build correctos.

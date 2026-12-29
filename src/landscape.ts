@@ -2,7 +2,8 @@ import park from '../runtime/parque.json'
 import bay from '../runtime/ensenada.json'
 import {waterfront} from './waterfront'
 import {beachDetails,beachHeight} from './beach'
-import {environment,atmosphereSettings} from './environment'
+import {solar,climate} from './cycle'
+import {environment} from './environment'
 import {promenadeRail} from './promenade'
 import {coastFinish} from './coast'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -25,7 +26,7 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   const shore = 'float shore(float z){if(z<'+s.coast[0]![1].toFixed(5)+')return '+
     s.west+';'+edge+'return '+s.east+';}'
   const query=typeof location==='undefined'?'':location.search
-  const {sun}=atmosphereSettings(query)
+
   function mesh(name:string,positions:number[],indices:number[],body?:string) {
     const m = new Mesh(name,scene)
     const vd = new VertexData()
@@ -42,17 +43,18 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
       void main(){p=position;n=normal;gl_Position=worldViewProjection*vec4(position,1.);}`
     const fragmentSource = `precision highp float;
       varying vec3 p,n;
-      uniform vec3 solarDirection;
+      uniform vec3 solarDirection; uniform vec4 climate;
       ${shore}
       void main(){
         float d=shore(p.z)-p.x;
         vec3 color;
         ${body}
-        gl_FragColor=vec4(color,1.);
+        gl_FragColor=vec4(color*mix(vec3(.14,.22,.35),vec3(1.),climate.x),1.);
       }`
     const material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},
-      {attributes:['position','normal'],uniforms:['worldViewProjection','solarDirection']})
-    material.setVector3('solarDirection',sun)
+      {attributes:['position','normal'],uniforms:['worldViewProjection','solarDirection','climate']})
+    material.setVector3('solarDirection',solar)
+    material.setVector4('climate',climate)
     material.backFaceCulling=false
     m.material=material
     return m

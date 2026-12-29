@@ -4,13 +4,15 @@ import {railway} from './railway'
 import {graphics,initialLevel,qualityControls} from './quality'
 import {installAudio} from './audioMenu'
 import {surfaceDetail} from './coast'
-import {atmosphereSettings} from './environment'
+import {atmosphereSettings,illuminate} from './environment'
 import {region} from './region'
 import {sculpture} from './sculpture'
 import {installFair} from './fair'
 import {installPatio} from './patio'
 import {furniture} from './furniture'
 import {vegetation,finishVegetation} from './vegetation'
+import {installCycle} from './cycle'
+import {installFinish} from './finish'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { createWorld } from './world'
 import { controls } from './input'
@@ -46,7 +48,7 @@ export function start(canvas: HTMLCanvasElement) {
   async function init() {
     const sector = await loadSector('muelle-costanera', request.signal)
     if (request.signal.aborted) return
-    const renderer = engine = new Engine(canvas, true, {}, false)
+    const renderer = engine = new Engine(canvas, false, {}, false)
     graphics.detail=graphics.level=initialLevel(location.search)
     const world = createWorld(renderer)
     qualityControls(world.scene,canvas,request.signal)
@@ -82,6 +84,9 @@ export function start(canvas: HTMLCanvasElement) {
       if(mode!=='explorar') inspect(mode)
     },request.signal)
     const wardrobe=document.querySelector<HTMLDialogElement>('#wardrobe')!
+    illuminate(world.scene)
+    installCycle(world.scene)
+    installFinish(world.scene)
     renderer.runRenderLoop(() => {
       if(wardrobe.open)return
       try {

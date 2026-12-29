@@ -108,11 +108,13 @@ export function railway(scene:Scene,s:Surface,buildings:Sector['buildings'],tier
     }else{
       // Testero de aproximación y fachada hacia la antigua vía.
       box(frame,-w-.045,1.25,0,.1,1.21,7.5)
-      box(0x768a95,-w-.105,1.34,0,.03,1.02,7.3)
       box(frame,0,1.26,-d-.04,13,1.16,.09)
+      batch('Volumen',finish)
+      box(0x768a95,-w-.105,1.34,0,.03,1.02,7.3)
+
       box(0x536573,0,1.34,-d-.1,12.8,1,.04)
     }
-    batch('Volumen',finish)
+    batch(shed?'Volumen':'Ventanas',shed?finish:finish.clone('Cristal FFCC')!)
     const roof=shed?0x805248:0xb05b42
     for(const sign of [-1,1]){
       const a=point(-L,h,sign*D),b=point(L,h,sign*D)

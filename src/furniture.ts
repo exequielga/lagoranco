@@ -121,6 +121,25 @@ export async function furniture(scene:Scene,s:Surface,signal:AbortSignal){
     part.position.setAll(0)
     part.isPickable=false
     part.computeWorldMatrix(true)
+    // Aislar solamente el cabezal original, conservando sus matrices y UV.
+    if(part.name==='farol-Pintura'&&part.material instanceof PBRMaterial){
+      const vertices=part.getVerticesData('position')!,faces=part.getIndices()!
+      const head:number[]=[],stem:number[]=[]
+      for(let i=0;i<faces.length;i+=3){
+        const a=faces[i]!,b=faces[i+1]!,c=faces[i+2]!
+        const target=Math.min(vertices[3*a+1]!,vertices[3*b+1]!,vertices[3*c+1]!)>3.35?head:stem
+        target.push(a,b,c)
+      }
+      const bulb=part.clone('Cabezal farol',null,true)
+      bulb.makeGeometryUnique()
+      bulb.setIndices(head)
+      part.setIndices(stem)
+      bulb.material=part.material.clone('Farol encendido')
+      bulb.thinInstanceSetBuffer('matrix',matrices,16)
+      bulb.freezeWorldMatrix()
+      sun.includedOnlyMeshes.push(bulb)
+      shadow?.addShadowCaster(bulb,false)
+    }
     part.thinInstanceSetBuffer('matrix',matrices,16)
     part.freezeWorldMatrix()
     shadow?.addShadowCaster(part,false)
