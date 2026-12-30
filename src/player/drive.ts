@@ -3,8 +3,9 @@ import type {FreeCamera} from '@babylonjs/core/Cameras/freeCamera'
 import type {Vehicle,VehicleManager} from '../vehicleManager'
 import type {groundIndex,Walker} from './controller'
 import type {avatar} from './model'
+import {vehicleAudio} from './vehicleAudio'
 import {settings} from './config'
-import {Motion,smooth,ease,clamp} from './motion'
+import {Motion,ease,clamp} from './motion'
 import pier from '../../runtime/muelle2.json'
 import './drive.css'
 
@@ -27,38 +28,11 @@ function anchor(v:Vehicle){
   if(v.spec.mode==='water')return berth(v)
   return v.access[knot(v)>0?1:0]!.computeWorldMatrix(true).getTranslation()
 }
-function parts(v:Vehicle,m:Motion,t:number){
-  const door=Math.sin(Math.PI*smooth((t-.04)/.93))
-  for(const [key,node] of v.parts){
-    let q:Quaternion|undefined
-    if(key==='doorFL'||key==='doorFR'&&v.spec.mode==='air'){
-      if(key===(v.spec.mode==='air'?'doorFR':'doorFL'))q=Quaternion.RotationYawPitchRoll(knot(v)*door*1.18,0,0)
-    }else if(key.startsWith('wheel')){
-      q=Quaternion.RotationYawPitchRoll(key.startsWith('wheelF')?-m.steer*.48:0,0,-m.travel/Math.max(.25,node.position.y))
-    }else if(key==='steering')q=Quaternion.RotationYawPitchRoll(0,m.steer*1.8,0)
-    else if(key==='crank')q=Quaternion.RotationYawPitchRoll(0,0,-m.travel*2.4)
-    else if(key==='rotorMain')q=Quaternion.RotationYawPitchRoll(m.spin,0,0)
-    else if(key==='rotorTail')q=Quaternion.RotationYawPitchRoll(0,0,m.spin*5)
-    else if(key==='outboard'||key==='propeller'){
-      q=Quaternion.RotationYawPitchRoll(m.steer*.32,key==='propeller'?m.travel*6:0,0)
-      if(key==='propeller'){
-        const engine=v.parts.get('outboard')
-        if(engine){
-          node.metadata??={}
-          const base:Vector3=node.metadata.propBase??=node.position.clone()
-          const delta=base.subtract(engine.position)
-          node.position.copyFrom(engine.position).addInPlace(delta.applyRotationQuaternion(Quaternion.RotationYawPitchRoll(m.steer*.32,0,0)))
-        }
-      }
-    }
-    if(q)node.rotationQuaternion=q
-  }
-}
-
 export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:FreeCamera,keys:Set<string>,signal:AbortSignal){
+  const sound=vehicleAudio(camera.getScene(),signal)
   const hud=document.createElement('div')
   hud.id='drive'
-  hud.innerHTML='<div class="cluster"><strong></strong><small></small></div><button id="board"></button><div class="pedals"><button data-key="Space">Freno</button><button data-key="KeyQ">↓</button><button data-key="KeyF">↑</button><button id="recover">Recuperar</button></div>'
+  hud.innerHTML='<div class="cluster"><strong></strong><small></small></div><button id="board"></button><div class="pedals"><button data-key="Space">Freno</button><button data-key="KeyQ">↓</button><button data-key="KeyF">↑</button><button data-key="KeyB">Bocina</button><button id="recover">Recuperar</button></div>'
   hud.hidden=true
   document.querySelector('main')!.append(hud)
   signal.addEventListener('abort',()=>hud.remove())
@@ -82,7 +56,7 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
       }
       return
     }
-    for(const side of [knot(v),-knot(v)])for(const a of [mode==='air'?.75:0,-.55,.55]){
+    for(const side of [knot(v)])for(const a of [mode==='air'?.75:0,-.55,.55]){
       const next=safe(point(p,motion.yaw,a,side*(width/2+.69)))
       if(next&&Math.abs(next.y-p.y)<.46)return next
     }
@@ -95,6 +69,8 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
       manager.setOccupied(active,true)
       const d=active.root.getDirection(Vector3.Left())
       motion=new Motion(active.spec.id,Math.atan2(d.x,d.z))
+      motion.spin=active.spin
+      motion.travel=active.travel
       origin=walker.position.clone()
       origin.y-=settings.eye
       base=motion.spring=active.root.position.y
@@ -104,7 +80,7 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
       active.moored=false
       active.lines.forEach(l=>l.rope.isVisible=false)
     }else if(t===1&&!exiting){
-      if(Math.abs(motion.speed)>.28||motion.lift>.01||motion.rotor>.2){note('Detente y espera antes de salir');return}
+      if(Math.abs(motion.speed)>.28||motion.lift>.01||motion.rotor>.02){note('Detente y espera antes de salir');return}
       const next=exitPoint(active)
       if(!next){note(active.spec.mode==='water'?'Acércate a la orilla o vuelve al amarre':'Busca espacio libre');return}
       origin=next
@@ -137,6 +113,7 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
   }
   function release(){
     if(!active)return
+    sound.clear()
     const v=active
     manager.setOccupied(v,false)
     board.disabled=false
@@ -148,7 +125,9 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
     v.rest.copyFrom(v.spec.mode==='water'?Quaternion.RotationYawPitchRoll(motion.yaw+Math.PI/2,0,0):v.root.rotationQuaternion!)
     v.moored=v.spec.mode==='water'&&Vector3.Distance(v.home,v.root.position)<1.3
     v.lines.forEach(l=>l.rope.isVisible=v.moored)
-    parts(v,motion,0)
+    v.travel=motion.travel
+    v.spin=motion.spin
+    v.actuate?.(motion,0,floor)
     active=near=undefined
     hud.hidden=true
     document.body.removeAttribute('data-driving')
@@ -195,11 +174,30 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
           }
           grade=(front-back)/(1.84*length)
           cross=(right-left)/(2.7*width)
-          base=ground+.018
+          base=ground+(air?.018:0)
         }
         p.x=next.x;p.z=next.z
         return true
       })
+    if(mode==='land'){
+      // Estimar el plano de apoyo en los neumáticos, no en los parachoques.
+      const front=v.parts.get('hubFL')??v.parts.get('hubF')
+      const rear=v.parts.get('hubRL')??v.parts.get('hubR')
+      if(front&&rear){
+        const a=front.position
+        const b=rear.position
+        const sample=(advance:number,side:number)=>{
+          const at=point(p,m.yaw,advance,side)
+          return floor(at.x,at.z,id)??base
+        }
+        const paired=Math.abs(a.z+b.z)>.1
+        const fl=sample(a.x,a.z),fr=paired?sample(a.x,-a.z):fl
+        const rl=sample(b.x,b.z),rr=paired?sample(b.x,-b.z):rl
+        grade=Math.atan2(fl+fr-rl-rr,2*(a.x-b.x))
+        cross=paired?Math.atan2(fr+rr-fl-rl,2*Math.abs(a.z+b.z)):0
+        base=(fl+fr+rl+rr)/4-(a.x+b.x)*.5*Math.tan(grade)
+      }
+    }
     const phase=clock*1.2+p.x*.13+p.z*.08
     p.y=boat?(id==='fish'?.32:id==='sport'?.14:0)+.035*Math.sin(phase):m.suspend(base,dt)+m.lift
     if(v.shade)v.shade.isVisible=m.lift<.15
@@ -211,8 +209,8 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
   }
   function view(v:Vehicle,third:boolean,dt:number){
     const {mode,length}=v.spec,air=mode==='air'
-    const yaw=motion.yaw+orbit,p=v.root.position
-    const follow=third||t<1
+    const yaw=motion.yaw+(third?orbit:clamp(orbit,-1.42,1.42)),p=v.root.position
+    const follow=third||t<.8
     const distance=(air?11:length+3)+Math.abs(motion.speed)*.12
     const eye=follow?point(p,yaw,-distance*Math.cos(tilt),0):v.cameras[0]!.computeWorldMatrix(true).getTranslation()
     if(follow)eye.y+=Math.max(1.5,(air?4.8:mode==='water'?4:2.85)+distance*Math.sin(tilt))
@@ -255,17 +253,23 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
       document.body.dataset.driving=v.spec.mode
       hud.hidden=false
       hud.dataset.mode=v.spec.mode
+      const hasHorn=v.spec.mode==='land'&&v.spec.id!=='bike'
+      hud.toggleAttribute('data-horn',hasHorn)
       t=clamp(t+(exiting?-1:1)*dt/1.38,0,1)
+      if(exiting&&air)m.step(dt,0,0,true,0,()=>true)
       if(t===1&&!exiting){
         const before=v.root.position.clone()
         simulate(v,dt,pad)
         if(!third)camera.position.addInPlace(v.root.position.subtract(before))
       }
-      parts(v,m,t)
+      const throttle=pad.forward+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))
+      const surface=v.spec.mode==='land'?floor.materialAt(v.root.position.x,v.root.position.z,true):undefined
+      sound.update(v,m,dt,t,exiting,third,throttle,keys.has('Space')||throttle*m.speed<0,keys.has('KeyB'),surface??'')
+      v.actuate?.(m,t,floor)
+      model?.ride(v,origin,t,knot(v),m.steer)
       view(v,third,dt)
-      model?.ride(third||t<1,v,m.yaw,origin,t,knot(v),m.travel,m.roll)
       label.textContent=Math.round(Math.abs(m.speed)*3.6)+' km/h'+(m.speed<-.08?' · R':'')+(air?' · '+Math.round(m.lift)+' m':'')
-      help.textContent=clock<until?notice:pad.active?(air?'↑ Elevar · ↓ Aterrizar':'Desliza para dirigir'):'WASD · Espacio frena · C Cámara · R Recuperar'+(air?' · F Subir · Q Bajar':'')
+      help.textContent=clock<until?notice:pad.active?(air?'↑ Elevar · ↓ Aterrizar':'Desliza para dirigir'):'WASD · Espacio frena · C Cámara · R Recuperar'+(air?' · F Subir · Q Bajar':hasHorn?' · B Bocina':'')
       board.textContent=pad.active?'Salir':'E — Salir'
       board.disabled=t<1
       if(exiting&&t===0){

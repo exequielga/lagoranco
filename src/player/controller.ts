@@ -48,9 +48,11 @@ export function groundIndex(scene:Scene, bounds:number[]) {
       barriers.push((a:number,b:number)=>(a-x)**2+(b-z)**2<r*r)
     }
   }
-  const meshes=scene.meshes.filter(m=>m.metadata?.parkFloor || m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
+  const road=(name:string)=>name==='P08H:estacionamiento'||name==='P08H:calzada'
+  const meshes=scene.meshes.filter(m=>road(m.name)||m.metadata?.parkFloor || m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
   meshes.sort((a,b)=>Number(b.name==='P07:piso')-Number(a.name==='P07:piso'))
   meshes.sort((a,b)=>Number(b.name.startsWith('Parque:'))-Number(a.name.startsWith('Parque:')))
+  meshes.sort((a,b)=>Number(road(b.name))-Number(road(a.name)))
   for(const mesh of meshes){
     const positions=mesh.getVerticesData('position')!
     const indices=mesh.getIndices()!
@@ -87,9 +89,12 @@ export function groundIndex(scene:Scene, bounds:number[]) {
     if(x<west||z<south)return
     if(barriers.some((blocked:(a:number,b:number)=>boolean)=>blocked(x,z)))return
     for(const sample of cells.get(key(cell(x),cell(z))) ?? []){
+      const pavement=road(surfaces.get(sample)!)
+      if(pavement&&!ignore)continue
       if(extension&&!surfaces.get(sample)?.startsWith('Parque:'))continue
       const y=sample(x,z)
       if(y!==undefined){
+        if(pavement)return y
         let lift=0
         for(const fn of curbCells.get(key(cell(x),cell(z)))??[])lift=Math.max(lift,fn(x,z))
         const h=patio?patio(x,z,y+lift):y+lift
@@ -97,9 +102,9 @@ export function groundIndex(scene:Scene, bounds:number[]) {
       }
     }
   }
-  return Object.assign(floor,{occupied,materialAt(x:number,z:number){
+  return Object.assign(floor,{occupied,materialAt(x:number,z:number,includeRoad=false){
     for(const sample of cells.get(key(cell(x),cell(z)))??[]){
-      if(sample(x,z)!==undefined)return surfaces.get(sample)
+      if((includeRoad||!road(surfaces.get(sample)!))&&sample(x,z)!==undefined)return surfaces.get(sample)
     }
   }})
 }

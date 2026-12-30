@@ -15,6 +15,7 @@ import type {AssetContainer} from '@babylonjs/core/assetContainer'
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import type {Sector} from './data'
 import type {Surface} from './surface'
+import {mechanics} from './player/mechanics'
 import {railFrame} from './railway'
 import {graphics} from './quality'
 import {windTime} from './leafWind'
@@ -103,8 +104,17 @@ function mount(scene:Scene,s:Surface,spec:Spec,contact:StandardMaterial){
   else for(const a of single?[-.29]:heli?[.755,-.056]:id==='pickup'?[.09]:id==='suv'?[-.32,-1.16]:[-.41,-1.22]){
     for(const b of single?[0]:heli?[1,-1]:[-1,1])seats.push(socket('seat'+seats.length,a,heli?seat+(a<0?.046:0):seat+.06,b*(heli?.25:id==='pickup'?.33:.38)))
   }
+  // Centro de apoyo en la tapicería de cada GLB (avance, altura, lateral).
+  const driver:Record<Model,[number,number,number]>={
+    sedan:[-.445,.535,-.38],suv:[-.36,.78,-.38],pickup:[.045,.72,-.33],
+    hatch:[-.43,.42,-.38],bike:[-.304,1.045,0],moto:[-.365,.79,0],
+    heli:[.72,.79,.25],sport:[-.795,.53,-.65],tour:[-.085,1.055,.86],fish:[-.47,.267,.48]
+  }
+  const [forward,height,lateral]=driver[id]
+  seats[0]!.position.set(-forward,height,lateral)
+  if(id==='sport')seats[1]!.position.z=.65
   const access=[-1,1].map(i=>socket('access'+i,heli?.755:0,water?.66:0,i*(width/2+.55)))
-  const cameras=[socket('driver',heli?.87:-seats[0]!.position.x,seat+(heli?.62:id==='fish'?.46:.65),seats[0]!.position.z),
+  const cameras=[socket('driver',forward+(single?.53:.215),height+(single?.58:.69),seats[0]!.position.z),
     socket('follow',-length-3,heli?4.2:2.8,0)]
   const body=CreateBox('P08C:P13A:'+id,{width:length,height:heli?2.3:1.45,depth:width},scene)
   body.parent=root
@@ -140,7 +150,7 @@ function mount(scene:Scene,s:Surface,spec:Spec,contact:StandardMaterial){
       lines.push({rope,points,cleat,end})
     }
   }
-  return {shade,home:root.position.clone(),homeRotation:rest.clone(),occupied:false,moored:water,rest,lines,spec,root,access,seats,cameras,body,parts:new Map<string,TransformNode>(),
+  return {actuate:undefined as ReturnType<typeof mechanics>|undefined,travel:0,spin:0,shade,home:root.position.clone(),homeRotation:rest.clone(),occupied:false,moored:water,rest,lines,spec,root,access,seats,cameras,body,parts:new Map<string,TransformNode>(),
     harness:null as AssetContainer|null,current:null as AssetContainer|null,lod:'',wanted:'',loading:false,retry:0}
 }
 export type Vehicle=ReturnType<typeof mount>
@@ -234,6 +244,7 @@ export class VehicleManager{
     v.current=asset
     v.lod=lod
     v.parts.clear()
+    v.actuate=undefined
     if(asset){
       asset.addAllToScene()
       if(harness){
@@ -257,8 +268,9 @@ export class VehicleManager{
       }
       for(const node of asset.rootNodes)node.parent=v.root
       for(const node of [...asset.transformNodes,...asset.meshes]){
-        if(/^(wheel|crank|steering|outboard|rotor|door|propeller|body)/.test(node.name)&&!node.name.includes('_primitive'))v.parts.set(node.name,node)
+        if(/^(wheel|crank|fork|pedal|steering|outboard|rotor|door|propeller|body)/.test(node.name)&&!node.name.includes('_primitive'))v.parts.set(node.name,node)
       }
+      if(lod==='full')v.actuate=mechanics(v.spec.id,asset,v.parts)
       for(const mesh of asset.meshes){
         if(!mesh.getTotalVertices())continue
         mesh.receiveShadows=true

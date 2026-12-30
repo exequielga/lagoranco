@@ -36,6 +36,13 @@ import sys
 for k in (sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else cars):
  for lod in [1,2]:
     d=read(source(k),lod)
+    if k=='bike':
+        # La fuente está aparcada con todo el conjunto inclinado. Quitar solo
+        # ese giro antes de medir las ruedas, sin tocar los nodos descendientes.
+        stand=next(o for o in bpy.context.scene.objects if o.name.startswith('BikeRoot_Group'))
+        stand.rotation_mode='QUATERNION'
+        stand.rotation_quaternion.identity()
+        bpy.context.view_layer.update()
     groups={}
     meshes=[o for o in bpy.context.scene.objects if o.type=='MESH' and not re.search(r'\.L[123](?:\.|$)',o.name)]
     rot=Matrix.Rotation({'bike':math.pi/2,'pickup':math.pi,'moto':math.pi}.get(k,-math.pi/2),4,'Z')
@@ -61,7 +68,47 @@ for k in (sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else cars):
         if 'Wheel_' in name and k=='pickup':label='wheel'+name.split('Wheel_')[1][:2]
         if 'WheelFront' in name:label='wheelF'
         if 'WheelRear' in name:label='wheelR'
+        if k=='bike':
+            if '/FrontSuspension_Group' in name and label!='wheelF':label='fork'
+            if '/pedal_left' in name:label='pedalL'
+            if '/pedal_right' in name:label='pedalR'
         if '.steering' in name or 'Steering_wheel' in name:label='steering'
+        if k=='moto' and 'Wheels_0' not in name:
+            # Separar islas completas de horquilla y manillar sin cortar caras ni UV.
+            bm=bmesh.new()
+            bm.from_mesh(mat)
+            seams={}
+            for v in bm.verts:
+                seams.setdefault(v.co.to_tuple(5),[]).append(v)
+            pending=set(bm.verts)
+            front=set()
+            while pending:
+                stack=[pending.pop()]
+                island=set(stack)
+                while stack:
+                    v=stack.pop()
+                    for u in seams[v.co.to_tuple(5)]+[edge.other_vert(v) for edge in v.link_edges]:
+                        if u in pending:
+                            pending.remove(u)
+                            island.add(u)
+                            stack.append(u)
+                low=min(v.co.x for v in island)
+                high=max(v.co.z for v in island)
+                if low>.19 or (low>.13 and high>1.1):
+                    front.update(island)
+            bm.verts.index_update()
+            take={v.index for v in front}
+            other=o.copy()
+            other.data=mat.copy()
+            bpy.context.collection.objects.link(other)
+            otherbm=bm.copy()
+            bmesh.ops.delete(otherbm,geom=[v for v in otherbm.verts if v.index not in take],context='VERTS')
+            otherbm.to_mesh(other.data)
+            otherbm.free()
+            bmesh.ops.delete(bm,geom=list(front),context='VERTS')
+            bm.to_mesh(mat)
+            bm.free()
+            groups.setdefault('fork',[]).append(other)
         if 'Wheels_0' in name:
             other=o.copy()
             other.data=mat.copy()

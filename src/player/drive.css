@@ -15,3 +15,5 @@ body:not([data-screen=play]) #drive,#drive[hidden],[data-driving] #keys,[data-dr
 [data-touch] #drive .cluster{top:max(10px,env(safe-area-inset-top));bottom:auto;left:max(10px,env(safe-area-inset-left));transform:none;max-width:53%;padding:6px 11px}
 [data-touch] #drive #board{bottom:max(5vh,env(safe-area-inset-bottom))}
 @media(max-width:540px){.pedals{grid-template-columns:1fr;bottom:20vh}#drive .pedals button{padding:6px 9px;font-size:12px}}
+
+#drive:not([data-horn]) [data-key=KeyB]{display:none}

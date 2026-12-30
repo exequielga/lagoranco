@@ -8,13 +8,52 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { contactShadow } from './contact'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Walker } from './controller'
 import { settings } from './config'
 import { angleTowards, Gait, poseSampler } from './animations'
 import { character } from './characters'
 import { mobile } from './touch'
+
+// Retarget en el marco local del rig. Acotar la flexión sagital total
+// sin suprimir el giro axial ni el balanceo lateral capturados.
+function posture(nodes:TransformNode[]){
+  const joint=(name:string)=>nodes.find(n=>n.name==='mixamorig:'+name)?.rotationQuaternion
+  const hips=joint('Hips')
+  const legs=[joint('LeftUpLeg'),joint('RightUpLeg')]
+  const chain=['Hips','Spine','Spine1','Spine2','Neck','Head'].map(joint)
+  const shoulders=[joint('LeftShoulder'),joint('RightShoulder')]
+  const hands=[joint('LeftHand'),joint('RightHand')].map(q=>({q,bind:q?.clone().normalize()}))
+  const limits=[.18,.16,.19,.18,.16,.14]
+  const total=Quaternion.Identity(),delta=Quaternion.Identity()
+  return (speed:number)=>{
+    for(const {q,bind} of hands)if(q&&bind)q.copyFrom(bind)
+    total.set(0,0,0,1)
+    for(const [i,q] of chain.entries()){
+      if(!q)continue
+      total.multiplyToRef(q,total)
+      total.normalize()
+      const pitch=Math.atan2(2*(total.w*total.x+total.y*total.z),1-2*(total.x**2+total.z**2))
+      const max=limits[i]!+(i?Math.min(1,speed/7)*.14:0)
+      const correction=Math.max(-.18,Math.min(max,pitch))-pitch
+      if(Math.abs(correction)<1e-5)continue
+      Quaternion.RotationYawPitchRollToRef(0,correction,0,delta)
+      q.multiplyToRef(delta,q)
+      q.normalize()
+      total.multiplyToRef(delta,total)
+      if(q===hips){
+        delta.conjugateInPlace()
+        for(const leg of legs)if(leg){delta.multiplyToRef(leg,leg);leg.normalize()}
+      }
+    }
+    for(const q of shoulders)if(q){
+      const angle=2*Math.acos(Math.min(1,Math.abs(q.w)))
+      if(angle>.52)Quaternion.SlerpToRef(Quaternion.Identity(),q,.52/angle,q)
+      q.normalize()
+    }
+  }
+}
 
 export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|undefined,signal:AbortSignal,profile=character(location.search,mobile())){
   const assets=await LoadAssetContainerAsync(profile.url,scene,{pluginExtension:'.glb'})
@@ -43,6 +82,8 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
   })
   const legScale=(feet[0]?.ik?.length??.87)/.87
   const pose=poseSampler(assets.animationGroups,legScale)
+  const align=posture(assets.transformNodes)
+  let riding=false,pace=0
   const seated=rider(root,assets.transformNodes)
   let gait=new Gait()
   root.setEnabled(false)
@@ -50,11 +91,12 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
   let shown=false
   return {
     assets,legScale,
-    ride(visible:boolean,...args:Parameters<typeof seated>){
-      this.show(visible)
+    ride(...args:Parameters<typeof seated>){
+      riding=true
+      this.show(true)
       shadow(root.position,false)
-      if(!visible)return
       pose(gait,0,0,0,true)
+      align(0)
       seated(...args)
     },
     get phase(){return gait.phase},
@@ -68,6 +110,9 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
       shadow(root.position,visible)
     },
     update(walker:Walker,dx:number,dz:number,dt:number,reset:boolean){
+      if(riding)seated.reset()
+      reset=reset||riding
+      riding=false
       if(reset){gait=new Gait();root.rotation.set(0,walker.yaw,0);feet.forEach(f=>{f.lock=f.previous=undefined})}
       if(!reset&&dt<=0)return
       const distance=Math.hypot(dx,dz)
@@ -77,6 +122,8 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
       if(distance>.00001) root.rotation.y=angleTowards(root.rotation.y,heading,dt)
       if(!captured)gait.update(dt,distance)
       pose(gait,dt,distance,turn,reset)
+      pace=reset?0:pace+((dt>0?distance/dt:0)-pace)*(1-Math.exp(-dt*10))
+      if(captured)align(pace)
       const p=walker.position
       root.position.set(p.x,p.y-settings.eye,p.z)
       // Talón y punta en el sistema local del tobillo del GLB.

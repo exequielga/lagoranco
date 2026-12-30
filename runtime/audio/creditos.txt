@@ -35,3 +35,78 @@ female — Freesound - Female Breathing heavily by OwlStorm — OwlStorm https:/
 
 Banda sonora original de Lago Ranco 3D · versión 1
 Ranco (menú), Ribera y Bruma (exploración). Generadas con OpenAI Sound para el proyecto, sin muestras externas aportadas. Normalización, fundidos y codificación MP3. Las licencias de Freesound anteriores no se aplican a la música. Condiciones de uso del resultado generado https://openai.com/policies/terms-of-use/
+
+P13R.4 · Grabaciones de vehículos · Freesound
+Derivados de audio HQ recortados, normalizados, con fundidos y conversión mono MP3 a 32 kHz. Las licencias se aplican por archivo. No se atribuyen estas grabaciones a los modelos exactos del juego.
+
+carStart.mp3, carIdle.mp3, carOff.mp3 — car_turning on and off_engine idle rattle_exterior.wav · sjturia
+https://freesound.org/people/sjturia/sounds/370898/
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+
+carLoad.mp3 — Car Engine Start, Idle, and Revving.wav · NHumphrey
+https://freesound.org/people/NHumphrey/sounds/200973/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+gear.mp3, shift.mp3 — Gear Shift - Park Reverse Drive - Interior Honda.wav · UnplugTheFridge
+https://freesound.org/people/UnplugTheFridge/sounds/529222/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+horn.mp3 — MITSUBISHI IMIEV electric car HORN SHORT.wav · jakobthiesen
+https://freesound.org/people/jakobthiesen/sounds/174841/
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+
+brake.mp3 — Brakes Squeak in Rain.wav · shelbyshark
+https://freesound.org/people/shelbyshark/sounds/513360/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+motoStart.mp3, motoIdle.mp3, motoOff.mp3 — Motorcycle on off.WAV · lupalenzuela
+https://freesound.org/people/lupalenzuela/sounds/706658/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+motoLoad.mp3 — Motorcycle Accelerate and Cruise 24-sec · brucehep
+https://freesound.org/people/brucehep/sounds/724077/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+pedal.mp3, cycleBrake.mp3 — Bicycle Pedalling Rolling Braking_01 · Rudmer_Rotteveel
+https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+free.mp3 — Freewheel clicks.wav · donkpow
+https://freesound.org/people/donkpow/sounds/156996/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+outboard.mp3 — outboard motor boat onboard high speed.flac · kyles
+https://freesound.org/people/kyles/sounds/637744/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+lowBoat.mp3 — fishing boat onboard engine idle and rev near end close voices and plane pass India.flac · kyles
+https://freesound.org/people/kyles/sounds/451400/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+wake.mp3, spray.mp3 — Lake shore waves from boat wake.wav · juskiddink
+https://freesound.org/people/juskiddink/sounds/102809/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+turbine.mp3 — Helicopter Start Airbus Helicopters H135 Christoph 63 · Borgory
+https://freesound.org/people/Borgory/sounds/522672/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+ignition.mp3, rotor.mp3 — Bell206.wav · schneidi67
+https://freesound.org/people/schneidi67/sounds/425480/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+flight.mp3 — helicopter police flying hovering over protest6 sharp modulations.flac · kyles
+https://freesound.org/people/kyles/sounds/637599/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+open.mp3, close.mp3, step.mp3 — jf Automobile Sequence-Nissan Xterra.wav · cmusounddesign
+https://freesound.org/people/cmusounddesign/sounds/85201/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+gravel.mp3 — Tires on Gravel Road 1 · OBXJohn
+https://freesound.org/people/OBXJohn/sounds/251661/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+road.mp3 — Tire noise on the highway / Bruit des pneus sur l'autoroute · ViveleVent
+https://freesound.org/people/ViveleVent/sounds/817389/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/

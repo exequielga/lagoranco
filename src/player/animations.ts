@@ -85,6 +85,8 @@ export function poseSampler(groups:AnimationGroup[],legScale=1){
       c.node!==tracks[i]!.node||c.translation!==tracks[i]!.translation))
       throw Error('Canales incompatibles en '+name)
   }
+  // El fundido parte del último muestreo puro, nunca de la corrección de apoyo o asiento.
+  const raw=channels.map(c=>c.fromRotation.clone())
   const mixedPosition=Vector3.Zero(),mixedRotation=Quaternion.Identity()
   const intervals:Record<string,[number,number,number]>={
     WalkStart:[.16,.45,.32],RunStart:[.24,.58,.32],
@@ -127,9 +129,9 @@ export function poseSampler(groups:AnimationGroup[],legScale=1){
     const cycling=next in strides
     if(next!==current&&cycling&&current in strides)current=next
     if(next!==current){
-      for(const c of channels){
+      for(const [i,c] of channels.entries()){
         c.fromPosition.copyFrom(c.node.position)
-        if(c.node.rotationQuaternion)c.fromRotation.copyFrom(c.node.rotationQuaternion)
+        c.fromRotation.copyFrom(raw[i]!)
       }
       age=0
       current=next
@@ -164,6 +166,7 @@ export function poseSampler(groups:AnimationGroup[],legScale=1){
         const result=w&&v!==w?mixedRotation:v
         if(blend===1)node.rotationQuaternion!.copyFrom(result)
         else Quaternion.SlerpToRef(source.fromRotation,result,blend,node.rotationQuaternion!)
+        raw[i]!.copyFrom(node.rotationQuaternion!.normalize())
       }
     }
   }

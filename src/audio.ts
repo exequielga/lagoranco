@@ -5,8 +5,8 @@ export const channels={Master:'General',Music:'Música',Ambience:'Ambiente',SFX:
 type Channel=keyof typeof channels
 type Bus=Exclude<Channel,'Master'>
 type Point=Pick<Vector3,'x'|'y'|'z'>
-type Options={menu?:boolean,loop?:boolean,level?:number,duration?:number,offset?:number,rate?:number,position?:Point,referenceDistance?:number,rolloff?:number}
-type Voice={resumeLevel?:number,menu?:boolean,channel:Bus,volume:GainNode,spatial?:PannerNode,source?:AudioBufferSourceNode,
+type Options={cabin?:boolean,menu?:boolean,loop?:boolean,level?:number,duration?:number,offset?:number,rate?:number,position?:Point,referenceDistance?:number,rolloff?:number}
+type Voice={filter?:BiquadFilterNode,resumeLevel?:number,menu?:boolean,channel:Bus,volume:GainNode,spatial?:PannerNode,source?:AudioBufferSourceNode,
   buffer:AudioBuffer,loop:boolean,rate:number,duration?:number,offset:number,start:number,fadeEnd:number,ending:boolean}
 const names=Object.keys(channels) as Channel[]
 const defaults:Record<Channel,number>={Master:.84,Music:.8,Ambience:1,Player:.72,SFX:.8,UI:.65}
@@ -126,7 +126,7 @@ export class AudioManager {
     src.buffer=v.buffer
     src.loop=v.loop
     if(src.playbackRate)src.playbackRate.value=v.rate
-    src.connect(v.spatial??v.volume)
+    src.connect(v.filter??v.spatial??v.volume)
     src.onended=()=>{if(v.source===src)this.remove(v)}
     v.start=ctx.currentTime
     if(v.duration===undefined)src.start(v.start,v.offset)
@@ -138,6 +138,7 @@ export class AudioManager {
   }
   private remove(v:Voice){
     this.detach(v)
+    v.filter?.disconnect()
     v.spatial?.disconnect()
     v.volume.disconnect()
     this.voices.delete(v)
@@ -194,6 +195,13 @@ export class AudioManager {
       pan.setPosition(...this.xyz(options.position))
       pan.connect(volume)
     }
+    if(options.cabin!==undefined){
+      const filter=v.filter=ctx.createBiquadFilter()
+      filter.type='lowpass'
+      filter.Q.value=-2
+      filter.frequency.value=options.cabin?2200:16000
+      filter.connect(v.spatial??volume)
+    }
     if(fade){
       volume.gain.setValueAtTime(0,ctx.currentTime)
       volume.gain.linearRampToValueAtTime(level,v.fadeEnd)
@@ -211,10 +219,20 @@ export class AudioManager {
         volume.gain.setTargetAtTime(0,this.time,fade/5)
         v.source.stop(this.time+fade)
       },
-      level:(value:number)=>{
+      rate:(value:number)=>{
+        const rate=Math.min(2,Math.max(.25,value))
+        if(!v.source||Math.abs(v.rate-rate)<.003)return
+        const now=ctx.currentTime
+        v.offset=(v.offset+(now-v.start)*v.rate)%v.buffer.duration
+        v.start=now
+        v.rate=rate
+        v.source.playbackRate.setTargetAtTime(rate,now,.055)
+      },
+      cabin:(inside:boolean)=>v.filter?.frequency.setTargetAtTime(inside?2200:16000,ctx.currentTime,.12),
+      level:(value:number,seconds=.36)=>{
         if(target===value)return
         target=clamp(value)
-        volume.gain.setTargetAtTime(target,ctx.currentTime,.36)
+        volume.gain.setTargetAtTime(target,ctx.currentTime,seconds)
       },
       move:(p:Point)=>{
         const pan=v.spatial
