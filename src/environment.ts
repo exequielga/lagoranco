@@ -89,6 +89,7 @@ function installRadiance(scene:Scene,sun:Vector3){
     previous=level
     const full=!failed&&level>=2
     scene.environmentTexture=full?cube:null
+    scene.metadata={...scene.metadata,vehicleIBL:failed?null:cube}
     const ambient=scene.getLightByName('ambiente')
     if(ambient)ambient.intensity=full ? .4 : .68
     for(const m of scene.materials){

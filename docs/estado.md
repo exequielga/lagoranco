@@ -500,3 +500,26 @@ Estimación de color según destinos observados, 720×290 RGBA16F con cuatro mue
 Día automático de 24 minutos, hora manual y cinco climas con transición gradual cada 150 s en automático. Se guardan modo, hora seleccionada y clima en ranco.cycle. Trayectoria estival aproximada a 40,32° S, luna opuesta y estrellas procedurales, sin efemérides. IBL local rotado y atenuado. Sombras estáticas actualizadas por umbral angular y reflejos por cambios de luz y clima. Emisión de faroles, cristales y cubierta opalina sin luces puntuales adicionales. Lluvia en pantalla sin oclusión por techos, humedad PBR residual y viento compartido con vegetación y lago. El audio regula oleaje, follaje y aves con las grabaciones existentes, sin pista de lluvia ni recursos externos nuevos.
 
 Edge SwiftShader, siete cuadros por condición. Alto 720×290 y Bajo táctil emulado 560×233. Desde muelle chico, despejado 926/161 ms, lluvia 1142/175 ms, neblina 1125/167 ms y cubierto 1132/158 ms. Desde ensenada, anochecer 810/143 ms y noche 857/136 ms. Comprobados avance automático, transiciones manuales, encendido y restauración de medianoche despejada al recargar. Sin ciclo completo en tiempo real ni GPU física. 53 pruebas aprobadas (excluida copia .g01-check), typecheck y build correctos.
+
+## P13A · Sustitución terrestre
+
+Seis GLB locales con dos niveles de detalle, pivotes independientes, sombras de contacto, carga diferida y colisiones de VehicleManager. Sedán, SUV y hatchback de blender-vehicles (CC0). Pickup, moto y bicicleta de Sketchfab vía Objaverse 1.0 (CC BY 4.0). [Autores, versiones y cambios](../runtime/vehicles/credits.txt). Importación con Blender 5.3 mediante scripts/import_vehicles.py desde originales en .cache. Longitudes de pickup y moto escaladas a las referencias previas de 4,94 y 2,11 m. La pickup conserva su acabado de baja poligonización. La bicicleta recibió colores PBR por componente.
+
+Edge SwiftShader, perfil bajo, 24 vistas de proximidad (frontal, lateral, posterior e interior o manillar). 53 pruebas aprobadas excluyendo la copia .g01-check, typecheck y build correctos. Sin medición en móviles físicos. Pendiente aprobación visual.
+
+## P13A.3 · Lanchas
+
+Sea Ray (bowrider), Pontoon (turística cubierta) y Wilson Flyer (pesca). BoatUS Foundation, Sketchfab vía Objaverse 1.0, CC BY 4.0. [Fuentes y adaptaciones](../runtime/vehicles/credits.txt). Blender 5.3, scripts/import_boats.py. Esloras aproximadas de las mallas 8,33 / 9,36 / 4,65 m con equipos. Amarres visuales referidos a ambos muelles, flotación y balanceo aproximados. VehicleManager conserva carga diferida y dos LOD. Pivotes de propulsión, asientos, accesos y cámaras preparados sin navegación. Sin defensas colgantes independientes verificadas.
+
+Doce capturas Edge SwiftShader en bajo. Popa deportiva desde arriba para evitar el muro. Typecheck y build correctos. Primera ejecución 52/53 por temporización en score.test.ts, 53/53 al repetir con dos trabajadores excluyendo .g01-check. Sin medición en móvil físico.
+
+## P13A.4 · Robinson R44 Raven II
+
+Se sustituyeron ambos GLB del helicóptero junto a la ex estación. [FlightGear R44](https://github.com/FGMEMBERS/R44/tree/68543ec649b419272b5cf9852dbfbf60b974ba40), Emmanuel Baranger, Paju1986 y colaboradores, pintura Astro de Guillaume Bacon, GPL v2. Conversión AC3D en Blender 5.3 mediante scripts/import_r44.py. El menú ofrece el paquete editable con licencia, texturas y conversor. [Pilot Seat](https://sketchfab.com/3d-models/pilot-seat-310dca3487884ba690de7ac9e1995763) de Pabooklas, CC BY 4.0, vía Objaverse 1.0. Arneses adaptados por scripts/vehicles.py en GLB independiente de proximidad. [Créditos](../runtime/vehicles/credits.txt).
+
+VehicleManager conserva carga diferida y perfiles adaptativos. Cabina con cuatro asientos, pedales, mandos e instrumentos estáticos. Cuatro puertas y dos rotores con pivotes propios, accesos y cámaras preparados, sin vuelo. Helicóptero cercano 72.708 triángulos y 2,88 MB más 1,09 MB de arneses. Distante 15.328 triángulos y 0,65 MB. Cuatro vistas en Edge SwiftShader con perfil bajo. Sin medición en dispositivo móvil físico. 53 pruebas aprobadas, excluida .g01-check. Typecheck y build correctos. Pendiente aprobación visual.
+
+## P13B · Conducción
+VehicleManager conserva los diez modelos y licencias P13A. Se regeneraron derivados con pivotes para puertas y pedales. Entrada y salida interpoladas con cinemática inversa, sin clips de captura específicos. Simulación a 90 Hz, colisión por muestreo de huella y soporte, sombra de contacto en marcha. Vuelo con altura relativa al terreno y restricciones de aterrizaje simplificadas.
+E permite conducir o salir al detenerse. WASD o flechas, Espacio para frenar, F/Q para subir y bajar, C para cámara y R para recuperar. En pantalla táctil se usan joystick y botones.
+Edge en calidad baja, diez vehículos con ambos personajes. Desde cada acceso se comprobó entrada, maniobra corta, frenado y salida sobre superficie válida. Reversa terrestre, avance náutico y vuelo con aterrizaje. Segunda pasada con botón y ejes simulados. Sin ensayo físico móvil ni recorridos prolongados. Typecheck y build correctos. 56 pruebas aprobadas en serie tras un fallo intermitente de score.test.ts en paralelo.

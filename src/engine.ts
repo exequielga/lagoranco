@@ -1,3 +1,4 @@
+import {VehicleManager} from './vehicleManager'
 import './sectorAssets'
 import {parkDetails} from './park'
 import {railway} from './railway'
@@ -77,6 +78,7 @@ export function start(canvas: HTMLCanvasElement) {
     railway(world.scene,model,sector.buildings,atmosphereSettings(location.search).tier)
     finishVegetation(world.scene,model)
     surfaceDetail(world.scene)
+    world.scene.metadata={...world.scene.metadata,vehicles:new VehicleManager(world.scene,model,sector.buildings)}
     const inspect=controls(world.camera,canvas,sector,model)
     const walk=pedestrian(world.scene,canvas,sector.manifest.jugable.xz,request.signal)
     diagnostics(world.scene,sector,model,mode=>{

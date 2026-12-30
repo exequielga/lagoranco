@@ -20,7 +20,7 @@ function aim(joint:TransformNode,child:TransformNode,target:Vector3){
 export function leg(ankle:TransformNode){
   const knee=ankle.parent as TransformNode,hip=knee.parent as TransformNode
   const upper=knee.position.length(),lower=ankle.position.length()
-  function solve(target:Vector3){
+  function solve(target:Vector3,pole?:Vector3){
     const start=position(hip),bend=position(knee).subtract(start)
     const original=position(ankle).subtract(start).normalize()
     bend.subtractInPlace(original.scale(Vector3.Dot(bend,original)))
@@ -28,6 +28,7 @@ export function leg(ankle:TransformNode){
     const d=Math.min(upper+lower-.00001,Math.max(Math.abs(upper-lower)+.001,axis.length()))
     axis.normalize()
     // Conservar el plano de flexión capturado y limitar el alcance de la cadena.
+    if(pole)bend.copyFrom(pole)
     bend.subtractInPlace(axis.scale(Vector3.Dot(bend,axis)))
     if(bend.lengthSquared()<1e-9)return
     const along=(upper*upper-lower*lower+d*d)/(2*d)

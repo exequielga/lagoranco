@@ -1,3 +1,4 @@
+import {driving} from './drive'
 import { wardrobe, savedLook, profileFor, tint, type Look } from './wardrobe'
 import { touchControls } from './touch'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -24,8 +25,13 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   let third=true
   let model:Awaited<ReturnType<typeof avatar>>
   const rig=followCamera(camera)
+  const drive=driving(scene.metadata.vehicles,floor,walker,camera,keys,signal)
+  const look=(x:number,y:number)=>drive.active?drive.look(x,y):walker.look(x,y)
+  const normalFov=camera.fov
+  let returning=false
   let shown=false
   const sync=(dt=0,dx=0,dz=0,reset=false)=>{
+    if(drive.active)return
     const visible=third && !!model
     rig.update(walker,visible,dt,dt===0)
     const render=enabled&&visible&&Math.hypot(camera.position.x-walker.position.x,camera.position.z-walker.position.z)>(shown?.43:.58)
@@ -90,7 +96,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     picker.value=third?'third':'first'
     sync()
   }
-  const touch=touchControls(canvas,signal,(x,y)=>walker.look(x,y),pause,toggle,()=>{
+  const touch=touchControls(canvas,signal,look,pause,toggle,()=>{
     momentum.stop()
     keys.clear()
   })
@@ -136,7 +142,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     screen('play')
   },{signal})
   document.addEventListener('mousemove',e=>{
-    if(moving && !pad.active && (document.pointerLockElement===canvas || e.buttons===1))walker.look(e.movementX,e.movementY)
+    if(moving && !pad.active && (document.pointerLockElement===canvas || e.buttons===1))look(e.movementX,e.movementY)
   },{signal})
   window.addEventListener('keydown',e=>{
     if(document.querySelector('#wardrobe[open]'))return
@@ -144,7 +150,9 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     if(!moving || e.ctrlKey || e.altKey || e.metaKey)return
     if(e.code==='Escape'){pause();return}
     if(e.code==='KeyC'&&!e.repeat)toggle()
+    if(e.code==='KeyE'&&!e.repeat){drive.action();return}
     if(e.code==='KeyR' && !e.repeat){
+      if(drive.active){drive.recover();return}
       keys.clear()
       momentum.stop()
       walker.reset()
@@ -162,12 +170,38 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     if(!moving)return
     const {x,z}=walker.position
     const dt=Math.min(.25,scene.getEngine().getDeltaTime()/1000)
+    if(drive.update(dt,pad,model,third)){
+      momentum.stop()
+      sounds.update(dt,0,walker.position)
+      shown=!drive.active
+      if(!drive.active)returning=true
+      return
+    }
+    if(returning){
+      const pos=camera.position.clone(),rot=camera.rotation.clone()
+      sync(dt,0,0,true)
+      const delta=camera.rotation.y-rot.y
+      camera.rotation.y=rot.y+Math.atan2(Math.sin(delta),Math.cos(delta))
+      const k=1-Math.exp(-10*dt)
+      returning=Vector3.Distance(pos,camera.position)>.025||Vector3.Distance(rot,camera.rotation)>.025
+      Vector3.LerpToRef(pos,camera.position,k,camera.position)
+      Vector3.LerpToRef(rot,camera.rotation,k,camera.rotation)
+      camera.fov+=(normalFov-camera.fov)*k
+      if(!returning)camera.fov=normalFov
+      return
+    }
     momentum.step(walker,dt,pad.forward+axis('KeyW','KeyS'),pad.right+axis('KeyD','KeyA'),
       pad.running||keys.has('ShiftLeft')||keys.has('ShiftRight'))
     sync(dt,walker.position.x-x,walker.position.z-z)
   })
   return (mode:string)=>{
     pause()
+    if(mode!=='explorar'&&drive.active){
+      drive.release()
+      walker.reset()
+      model?.show(false)
+      camera.fov=normalFov
+    }
     enabled=mode==='explorar'
     preferences(false)
     if(enabled){

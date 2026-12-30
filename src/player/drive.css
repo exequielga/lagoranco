@@ -1,0 +1,17 @@
+body:not([data-screen=play]) #drive,#drive[hidden],[data-driving] #keys,[data-driving] #sprint,
+#drive[data-mode=walk] :is(.cluster,.pedals),body:not([data-touch]) #drive .pedals,
+#drive:not([data-mode=air]) :is([data-key=KeyQ],[data-key=KeyF]){display:none!important}
+#drive{position:absolute;inset:0;pointer-events:none;color:white;text-align:center}
+#drive button,.cluster{background:#071f2ee8;border:1px solid #c3ffeb50;border-radius:19px;box-shadow:0 3px 14px #00192333}
+#drive button{pointer-events:auto;touch-action:none;min-height:46px;padding:9px 15px;color:white;font-weight:600;min-width:46px}
+#drive #board{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12vh,80px);color:#032e34;background:#9bf3d6;white-space:nowrap}
+#drive button:active{background:#288778}
+#drive button:disabled{opacity:.45}
+.cluster{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;padding:8px 16px;max-width:95vw}
+.cluster strong{font-size:19px;font-variant-numeric:tabular-nums}
+.cluster small{display:block;color:#cdfae9;font-size:12px}
+.pedals{position:absolute;bottom:max(5vh,env(safe-area-inset-bottom));right:max(3vw,env(safe-area-inset-right));display:grid;grid-template-columns:auto auto;gap:6px}
+#pad[data-left]~#drive .pedals{right:auto;left:max(3vw,env(safe-area-inset-left))}
+[data-touch] #drive .cluster{top:max(10px,env(safe-area-inset-top));bottom:auto;left:max(10px,env(safe-area-inset-left));transform:none;max-width:53%;padding:6px 11px}
+[data-touch] #drive #board{bottom:max(5vh,env(safe-area-inset-bottom))}
+@media(max-width:540px){.pedals{grid-template-columns:1fr;bottom:20vh}#drive .pedals button{padding:6px 9px;font-size:12px}}

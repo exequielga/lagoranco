@@ -1,3 +1,4 @@
+import {rider} from './rider'
 import { atmosphereSettings } from '../environment'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { leg } from './legs'
@@ -42,12 +43,20 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
   })
   const legScale=(feet[0]?.ik?.length??.87)/.87
   const pose=poseSampler(assets.animationGroups,legScale)
+  const seated=rider(root,assets.transformNodes)
   let gait=new Gait()
   root.setEnabled(false)
   sun.setEnabled(false)
   let shown=false
   return {
     assets,legScale,
+    ride(visible:boolean,...args:Parameters<typeof seated>){
+      this.show(visible)
+      shadow(root.position,false)
+      if(!visible)return
+      pose(gait,0,0,0,true)
+      seated(...args)
+    },
     get phase(){return gait.phase},
     dispose(){shadow.dispose();sun.dispose();assets.dispose();root.dispose()},
     show(visible:boolean){
@@ -59,7 +68,7 @@ export async function avatar(scene:Scene,ground:(x:number,z:number)=>number|unde
       shadow(root.position,visible)
     },
     update(walker:Walker,dx:number,dz:number,dt:number,reset:boolean){
-      if(reset){gait=new Gait();root.rotation.y=walker.yaw;feet.forEach(f=>{f.lock=f.previous=undefined})}
+      if(reset){gait=new Gait();root.rotation.set(0,walker.yaw,0);feet.forEach(f=>{f.lock=f.previous=undefined})}
       if(!reset&&dt<=0)return
       const distance=Math.hypot(dx,dz)
       const heading=Math.atan2(dx,dz)

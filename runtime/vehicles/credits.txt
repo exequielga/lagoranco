@@ -1,0 +1,35 @@
+Lago Ranco 3D - P13A
+CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/
+mcfletch - blender-vehicles: evsedan24, suv90, hatch79
+https://github.com/mcfletch/blender-vehicles/tree/729850699941bc641c798d1437df8554d34609e1
+
+CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+Objaverse 1.0 / Sketchfab
+Generic 90s light pickup - Low poly model - Daniel Zhabotinsky (https://sketchfab.com/DanielZhabotinsky)
+https://sketchfab.com/3d-models/generic-90s-light-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f
+
+Motorcycle Bonda - TraianDumbrava (https://sketchfab.com/TraianDumbrava)
+https://sketchfab.com/3d-models/motorcycle-bonda-290e77e5a7f44a47aa76910e59dfc806
+
+Mountain- Bicycle - Jit Debnath2442 (https://sketchfab.com/jitdebnath2442)
+https://sketchfab.com/3d-models/mountain-bicycle-b56b81331886482a9da2126d2d9e1125
+
+Adaptaciones: escala, ejes, pivotes, materiales, texturas, niveles de detalle y reexportacion GLB.
+
+P13A.3 - BoatUS Foundation (https://sketchfab.com/boatusfoundation)
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ - Objaverse 1.0
+Sea Ray - https://sketchfab.com/3d-models/sea-ray-b5fefb0210e84471b7111671d25d7a39
+Pontoon - https://sketchfab.com/3d-models/pontoon-dccff5eccf6943f8b14cd269710ae6ff
+Wilson Flyer - https://sketchfab.com/3d-models/wilson-flyer-a349e1d3445e4a1fbde98dd7e3463a8a
+Adaptaciones: ejes, flotacion, motor y helice separados, materiales, texturas y LOD.
+
+P13A.4 - FlightGear Robinson R44 Raven II, GNU GPL v2
+Emmanuel Baranger (Helijah), Paju1986, Guillaume Bacon (Astro) y colaboradores.
+https://github.com/FGMEMBERS/R44/tree/68543ec649b419272b5cf9852dbfbf60b974ba40
+Adaptaciones de Lago Ranco 3D: pintura, materiales, pivotes, instrumentos estaticos, ejes y LOD.
+Sin garantia. Licencia y fuentes correspondientes disponibles en el enlace Fuente R44 (GPL) del menu.
+
+Accesorio independiente Pilot Seat de Pabooklas (https://sketchfab.com/Pabooklas)
+https://sketchfab.com/3d-models/pilot-seat-310dca3487884ba690de7ac9e1995763
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Objaverse 1.0. Arneses extraidos, ajustados y simplificados para cuatro plazas.

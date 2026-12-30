@@ -32,6 +32,7 @@ export function groundIndex(scene:Scene, bounds:number[]) {
   }
   const rails=['P07:barandas','P08E:barandas','Costa:pasamanos','Costa:tubos','Costa:ensenada'].flatMap(name=>
     scene.getMeshByName(name)?.metadata?.segments ?? [])
+  const vehicles=new Map<string,(x:number,z:number)=>boolean>()
   const barriers=rails.map(([[x,z],[u,v]]:[[number,number],[number,number]])=>{
     const dx=u-x,dz=v-z
     return (a:number,b:number)=>{
@@ -40,7 +41,8 @@ export function groundIndex(scene:Scene, bounds:number[]) {
     }
   })
   for(const m of scene.meshes){
-    if(m.checkCollisions && m.name.startsWith('P08C:'))barriers.push(m.metadata.blocks)
+    if(m.metadata?.vehicleId)vehicles.set(m.metadata.vehicleId,m.metadata.blocks)
+    else if(m.checkCollisions && m.name.startsWith('P08C:'))barriers.push(m.metadata.blocks)
     if(m.checkCollisions && m.name.startsWith('P08B:')){
       const {x,z}=m.position,r=m.metadata.radius
       barriers.push((a:number,b:number)=>(a-x)**2+(b-z)**2<r*r)
@@ -75,7 +77,12 @@ export function groundIndex(scene:Scene, bounds:number[]) {
   }
   const fair=scene.metadata?.fairFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
   const patio=scene.metadata?.patioFloor as ((x:number,z:number,y:number)=>number|undefined)|undefined
-  const floor:Ground=(x,z)=>{
+  const occupied=(x:number,z:number,ignore?:string)=>{
+    for(const [id,blocks] of vehicles)if(id!==ignore&&blocks(x,z))return true
+    return false
+  }
+  const floor=(x:number,z:number,ignore?:string)=>{
+    if(occupied(x,z,ignore))return
     const extension=x>east||z>north
     if(x<west||z<south)return
     if(barriers.some((blocked:(a:number,b:number)=>boolean)=>blocked(x,z)))return
@@ -90,7 +97,7 @@ export function groundIndex(scene:Scene, bounds:number[]) {
       }
     }
   }
-  return Object.assign(floor,{materialAt(x:number,z:number){
+  return Object.assign(floor,{occupied,materialAt(x:number,z:number){
     for(const sample of cells.get(key(cell(x),cell(z)))??[]){
       if(sample(x,z)!==undefined)return surfaces.get(sample)
     }
@@ -129,7 +136,7 @@ export class Walker {
 
   constructor(private readonly floor:Ground){this.reset()}
 
-  private support(x:number,z:number){
+  support(x:number,z:number){
     const y=this.floor(x,z)
     if(y===undefined || this.ring.some(([dx,dz])=>this.floor(x+dx,z+dz)===undefined)) return
     return y
