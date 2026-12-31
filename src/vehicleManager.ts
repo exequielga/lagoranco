@@ -270,7 +270,7 @@ export class VehicleManager{
       for(const node of [...asset.transformNodes,...asset.meshes]){
         if(/^(wheel|crank|fork|pedal|steering|outboard|rotor|door|propeller|body)/.test(node.name)&&!node.name.includes('_primitive'))v.parts.set(node.name,node)
       }
-      if(lod==='full')v.actuate=mechanics(v.spec.id,asset,v.parts)
+      if(lod==='full'||v.spec.id==='pickup')v.actuate=mechanics(v.spec.id,asset,v.parts)
       for(const mesh of asset.meshes){
         if(!mesh.getTotalVertices())continue
         mesh.receiveShadows=true

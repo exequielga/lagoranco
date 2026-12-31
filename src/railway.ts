@@ -1,3 +1,4 @@
+import {groupedRange,surfaceFilter} from './stability'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
@@ -38,10 +39,19 @@ export function railway(scene:Scene,s:Surface,buildings:Sector['buildings'],tier
     pixels.fill(Math.min(255,g),i,i+3)
     pixels[i+3]=255
   }
-  finish.albedoTexture=RawTexture.CreateRGBATexture(pixels,256,256,scene)
+  finish.albedoTexture=surfaceFilter(RawTexture.CreateRGBATexture(pixels,256,256,scene,true))
   const metal=finish.clone('FFCC Oxido')!
   metal.metallic=.32
   metal.roughness=.69
+  // Ocho nervios por 1,92 m, antes láminas de 19 mm superpuestas al faldón.
+  const ribbed=metal.clone('FFCC Zinc acanalado')!
+  const zinc=pixels.slice()
+  for(let i=0;i<zinc.length;i+=4){
+    const x=(i/4)%32
+    const value=Math.round(zinc[i]!*(x<2?.68:x===2?.83:1))
+    zinc.fill(value,i,i+3)
+  }
+  ribbed.albedoTexture=surfaceFilter(RawTexture.CreateRGBATexture(zinc,256,256,scene,true))
   const plot=railFrame(buildings,'184516333')
   const depot=railFrame(buildings,'184516331')
   const height=(p:V)=>s.height(p.x,p.z)
@@ -85,25 +95,27 @@ export function railway(scene:Scene,s:Surface,buildings:Sector['buildings'],tier
       data.applyToMesh(m)
       m.material=mat;m.isPickable=false;m.receiveShadows=true
       sun.includedOnlyMeshes.push(m)
-      if(detail)m.addLODLevel([46,78,115][tier]!,null)
+      if(detail)groupedRange(scene,[m],m.getBoundingInfo().boundingSphere.centerWorld,[46,78,115][tier]!)
       else if(label!=='Pradera')shadow?.addShadowCaster(m,false)
       m.freezeWorldMatrix()
       positions=[];indices=[];colors=[];uvs=[]
     }
-    function box(color:number,x:number,y:number,z:number,w:number,h:number,d:number){
+    function box(color:number,x:number,y:number,z:number,w:number,h:number,d:number,openSides=false){
       const [a,b,c,e]=[point(x-w/2,y,z-d/2),point(x+w/2,y,z-d/2),point(x+w/2,y,z+d/2),point(x-w/2,y,z+d/2)] as const
       const top=(p:V)=>p.add(new V(0,h,0))
       face(color,top(a),top(b),top(c),top(e))
-      for(const [i,j] of [[a,b],[b,c],[c,e],[e,a]] as const)face(color,i,j,top(j),top(i))
+      for(const [i,j] of [[a,b],[b,c],[c,e],[e,a]] as const){
+        if(!openSides||i===b||i===e)face(color,i,j,top(j),top(i))
+      }
     }
     const w=L-(shed?1:.85),d=D-(shed?1.85:1.05),h=shed?4:3.4
     const ridge=L-D,peak=h+(shed?2.1:2.55)
     const dark=0x433831,frame=0x302d2a
     block(0,0,2*w,2*d,peak-bottom)
     box(0x746c60,0,bottom,0,2*w+.12,-bottom,2*d+.12)
-    box(shed?0x766b5e:0xf8f6ee,0,0,0,w*2,h,d*2)
+    box(shed?0x766b5e:0xf8f6ee,0,0,0,w*2,h,d*2,shed)
     if(shed){
-      box(0x655549,0,bottom,d+.65,w*2,-bottom,1.3)
+      box(0x655549,0,bottom,d+.68,w*2,-bottom,1.24)
       block(0,d+.65,w*2,1.3,-bottom)
     }else{
       // Testero de aproximación y fachada hacia la antigua vía.
@@ -119,10 +131,16 @@ export function railway(scene:Scene,s:Surface,buildings:Sector['buildings'],tier
     for(const sign of [-1,1]){
       const a=point(-L,h,sign*D),b=point(L,h,sign*D)
       const r=point(ridge,peak,0),l=point(-ridge,peak,0)
+      const start=uvs.length
       face(roof,a,b,r,l)
+      const slope=Math.hypot(D,peak-h)/1.92
+      uvs.splice(start,8,-.2/1.92,0,(2*L-.2)/1.92,0,(L+ridge-.2)/1.92,slope,(L-ridge-.2)/1.92,slope)
+    }
+    batch('Faldones',ribbed)
+    for(const sign of [-1,1]){
       face(roof,point(sign*L,h,-D),point(sign*L,h,D),point(sign*ridge,peak,0))
       box(dark,0,h-.17,sign*D,L*2,.18,.12)
-      box(dark,sign*L,h-.17,0,.12,.18,D*2)
+      box(dark,sign*L,h-.17,0,.12,.18,D*2-.12)
     }
     batch('Cubierta',metal)
     if(shed){
@@ -132,6 +150,8 @@ export function railway(scene:Scene,s:Surface,buildings:Sector['buildings'],tier
           const paint=[0x72685a,0x625649,0xb3b2a2][i]!
           for(let j=0;j<24;j++){
             const z=sign*(d+.012),y=j*h/24
+            const seam=point(x-w/3,y+.156,z),end=point(x+w/3,y+.156,z)
+            face(0x766b5e,seam,end,point(x+w/3,(j+1)*h/24,z),point(x-w/3,(j+1)*h/24,z))
             face(paint,point(x-w/3,y,z),point(x+w/3,y,z),point(x+w/3,y+.156,z),point(x-w/3,y+.156,z),.58+random()*.27+.32*j/24)
           }
           if(sign<0)continue
@@ -154,16 +174,12 @@ export function railway(scene:Scene,s:Surface,buildings:Sector['buildings'],tier
     }else{
       for(let i=-4;i<=4;i++)box(frame,-w-.15,1.29,i*.91,.07,1.13,.07)
       for(let i=-7;i<=7;i++)box(frame,i*.91,1.29,-d-.15,.07,1.13,.07)
-      box(frame,-w-.15,2,0,.07,.045,7.4)
+      for(let i=-4;i<4;i++)box(frame,-w-.15,2,(i+.5)*.91,.07,.045,.84)
+      for(const sign of [-1,1])box(frame,-w-.15,2,sign*3.6875,.07,.045,.025)
       box(0xd8d2c3,-w-.12,1.17,0,.29,.08,7.75)
     }
-    for(const sign of [-1,1]){
-      for(let x=-L+.2;x<L;x+=.24){
-        const t=Math.min(1,(L-Math.abs(x))/D)
-        const p=(i:number,v:number)=>point(i,h+.018+(peak-h)*v,sign*D*(1-v))
-        face(roof,p(x,0),p(x+.019,0),p(x+.019,t),p(x,t),.59+random()*.35)
-      }
-    }
+    // Conservar la secuencia de variación del pasto y la bodega tras hornear los nervios.
+    for(let x=-L+.2;x<L;x+=.24){random();random()}
     batch('Carpintería',finish,true)
     if(shed)continue
     // Explanada en el marco de la estación. La cota sigue las caras del DSM.

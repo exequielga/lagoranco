@@ -48,11 +48,16 @@ export function groundIndex(scene:Scene, bounds:number[]) {
       barriers.push((a:number,b:number)=>(a-x)**2+(b-z)**2<r*r)
     }
   }
-  const road=(name:string)=>name==='P08H:estacionamiento'||name==='P08H:calzada'
-  const meshes=scene.meshes.filter(m=>road(m.name)||m.metadata?.parkFloor || m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
-  meshes.sort((a,b)=>Number(b.name==='P07:piso')-Number(a.name==='P07:piso'))
-  meshes.sort((a,b)=>Number(b.name.startsWith('Parque:'))-Number(a.name.startsWith('Parque:')))
-  meshes.sort((a,b)=>Number(road(b.name))-Number(road(a.name)))
+  // P08H recorta las marcas del pavimento. Su geometría también sostiene las ruedas.
+  const asphalt=new Set(['P08H:estacionamiento','P08H:calzada','P08H:pintura','P08H:azul'])
+  const road=(name:string)=>asphalt.has(name)
+  const overlay=(name:string)=>road(name)||name==='FFCC Estación Pradera'||name==='P08H:acera'
+  const drivable=new Set(['Parque:calzada','Parque:estacionamiento','Parque:pintura','Parque:ripio',
+    'FFCC Estación Pradera','P05:suelo'])
+  const meshes=scene.meshes.filter(m=>overlay(m.name)||m.metadata?.parkFloor || m.checkCollisions && (m.name.startsWith('P05:')||m.name==='P07:piso'))
+  const rank=(name:string)=>road(name)?6:name.startsWith('Parque:')?(drivable.has(name)?5:4):name==='P08H:acera'?3:
+    name==='P07:piso'?2:name==='FFCC Estación Pradera'?1:0
+  meshes.sort((a,b)=>rank(b.name)-rank(a.name))
   for(const mesh of meshes){
     const positions=mesh.getVerticesData('position')!
     const indices=mesh.getIndices()!
@@ -85,26 +90,32 @@ export function groundIndex(scene:Scene, bounds:number[]) {
   }
   const floor=(x:number,z:number,ignore?:string)=>{
     if(occupied(x,z,ignore))return
+    const driving=ignore!==undefined&&ignore!=='heli'
     const extension=x>east||z>north
-    if(x<west||z<south)return
+    const outside=x<west||z<south
+    if(outside&&!driving)return
     if(barriers.some((blocked:(a:number,b:number)=>boolean)=>blocked(x,z)))return
     for(const sample of cells.get(key(cell(x),cell(z))) ?? []){
-      const pavement=road(surfaces.get(sample)!)
-      if(pavement&&!ignore)continue
-      if(extension&&!surfaces.get(sample)?.startsWith('Parque:'))continue
+      const name=surfaces.get(sample)!
+      if((outside&&!road(name))||(extension&&!name.startsWith('Parque:')))continue
+      if(!driving&&overlay(name)&&!(ignore&&road(name)))continue
       const y=sample(x,z)
       if(y!==undefined){
-        if(pavement)return y
+        if(road(name))return y
+        // No atravesar una vereda para tomar el suelo DSM situado debajo.
+        if(driving&&!drivable.has(name))return
         let lift=0
         for(const fn of curbCells.get(key(cell(x),cell(z)))??[])lift=Math.max(lift,fn(x,z))
         const h=patio?patio(x,z,y+lift):y+lift
-        return h===undefined||!fair?h:fair(x,z,h)
+        const support=h===undefined||!fair?h:fair(x,z,h)
+        if(driving&&support!==y+lift)return
+        return support
       }
     }
   }
   return Object.assign(floor,{occupied,materialAt(x:number,z:number,includeRoad=false){
     for(const sample of cells.get(key(cell(x),cell(z)))??[]){
-      if((includeRoad||!road(surfaces.get(sample)!))&&sample(x,z)!==undefined)return surfaces.get(sample)
+      if((includeRoad||!overlay(surfaces.get(sample)!))&&sample(x,z)!==undefined)return surfaces.get(sample)
     }
   }})
 }

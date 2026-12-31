@@ -83,7 +83,7 @@ export function controls(orbit:ArcRotateCamera,canvas:HTMLCanvasElement,data:Sec
   orbit.lowerBetaLimit=.01
   orbit.wheelDeltaPercentage=.055
   orbit.panningSensibility=0
-  for(const cam of [orbit,free]) {cam.minZ=.25;cam.maxZ=75000}
+  for(const cam of [orbit,free]) {cam.minZ=.35;cam.maxZ=75000}
   function activate(mode:string) {
     const previous=scene.activeCamera!
     previous.detachControl()

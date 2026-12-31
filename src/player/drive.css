@@ -17,3 +17,8 @@ body:not([data-screen=play]) #drive,#drive[hidden],[data-driving] #keys,[data-dr
 @media(max-width:540px){.pedals{grid-template-columns:1fr;bottom:20vh}#drive .pedals button{padding:6px 9px;font-size:12px}}
 
 #drive:not([data-horn]) [data-key=KeyB]{display:none}
+#drive[data-mode=walk] .lamps,.lamps[data-turns=false] button:not(:first-child){display:none}
+.lamps{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap}
+#drive .lamps button{padding:6px 10px}
+#drive .lamps [aria-pressed=true]{background:#9bf3d6;color:#052732}
+[data-touch] .lamps{top:calc(65px + env(safe-area-inset-top))}

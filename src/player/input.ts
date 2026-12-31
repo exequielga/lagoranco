@@ -16,7 +16,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
   const walker=new Walker(floor)
   const camera=new FreeCamera('peatón',walker.position.clone(),scene)
   camera.inputs.clear()
-  camera.minZ=.05
+  camera.minZ=.32
   camera.maxZ=75000
   const keys=new Set<string>()
   const resume=document.querySelector<HTMLButtonElement>('#resume')!
@@ -150,6 +150,7 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     if(!moving || e.ctrlKey || e.altKey || e.metaKey)return
     if(e.code==='Escape'){pause();return}
     if(e.code==='KeyC'&&!e.repeat)toggle()
+    if(drive.active&&!e.repeat&&drive.light(e.code))return
     if(e.code==='KeyE'&&!e.repeat){drive.action();return}
     if(e.code==='KeyR' && !e.repeat){
       if(drive.active){drive.recover();return}
@@ -170,6 +171,8 @@ export function pedestrian(scene:Scene,canvas:HTMLCanvasElement,bounds:number[],
     if(!moving)return
     const {x,z}=walker.position
     const dt=Math.min(.25,scene.getEngine().getDeltaTime()/1000)
+    // No recortar el tablero en cabina. Conservar el cielo de 80 km.
+    camera.minZ=third ? .32 : drive.active ? .05 : .15
     if(drive.update(dt,pad,model,third)){
       momentum.stop()
       sounds.update(dt,0,walker.position)

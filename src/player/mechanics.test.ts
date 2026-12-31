@@ -72,3 +72,25 @@ it('mantiene pedales nivelados y centros de giro estables al invertir la marcha'
     }
   }finally{engine.dispose()}
 })
+
+it('mantiene paralelos los ejes delanteros de la pickup durante la rodadura',()=>{
+  const {engine,asset,add,parts}=fixture()
+  const front=[add('wheelFL',1.598,.354,-.67),add('wheelFR',1.598,.354,.67)]
+  const rear=add('wheelRL',-1.2,.354,-.67)
+  const m=new Motion('pickup',0)
+  const apply=mechanics('pickup',asset,parts)
+  const normal=new Vector3(-Math.sin(Math.PI/9),0,Math.cos(Math.PI/9))
+  for(const steer of [0,.6,-.5]){
+    m.steer=steer
+    m.travel=0
+    apply(m,1,()=>0)
+    const axes=front.map(w=>Vector3.TransformNormal(normal,w.computeWorldMatrix(true)))
+    for(const travel of [3,17,-6]){
+      m.travel=travel
+      apply(m,1,()=>0)
+      front.forEach((w,i)=>expect(Vector3.Distance(Vector3.TransformNormal(normal,w.computeWorldMatrix(true)),steer?axes[i]!:Vector3.Forward())).toBeLessThan(.00001))
+      expect(Vector3.TransformNormal(Vector3.Forward(),rear.computeWorldMatrix(true)).z).toBeCloseTo(1)
+    }
+  }
+  engine.dispose()
+})

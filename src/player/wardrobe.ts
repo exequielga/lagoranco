@@ -109,7 +109,7 @@ export function wardrobe(signal:AbortSignal,initial:Look,apply:(look:Look)=>Prom
     dialog.showModal()
     dialog.scrollTop=0
     try{
-      engine=new Engine(canvas,true,{alpha:true})
+      engine=new Engine(canvas,true,{alpha:true,useHighPrecisionMatrix:true})
       const stage=scene=new Scene(engine)
       stage.clearColor=new Color4(0,0,0,0)
       root=new TransformNode('Retrato',stage)

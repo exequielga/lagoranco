@@ -40,3 +40,33 @@ test('recorrido continuo desde el estacionamiento por el mirador hasta el arco',
     expect(floor(1100,450)).toBeUndefined()
   }finally{engine.dispose()}
 })
+
+test('continuidad vial entre P08H y el parque sin habilitar la vereda',()=>{
+  const engine=new NullEngine()
+  try{
+    const {scene}=createWorld(engine)
+    landscape(scene,data,surface(data))
+    const floor=groundIndex(scene,manifest.jugable.xz)
+    // Secciones por el empalme oblicuo y por el borde del DSM original.
+    for(const [x,z,u,v] of [
+      [763.90144,413.16365,766.599,414.02012],
+      [764.10822,410.10834,766.66783,411.02171],
+      [929.00651,457.03468,929.76124,457.28867]
+    ] as const){
+      let previous=floor(x,z,'pickup')!
+      for(let i=1;i<=50;i++){
+        const a=x+(u-x)*i/50,b=z+(v-z)*i/50
+        expect(floor.materialAt(a,b,true)).toMatch(/^(P08H|Parque):calzada$/)
+        const h=floor(a,b,'pickup')!
+        expect(Math.abs(h-previous),[a,b,h,previous].join(",")).toBeLessThan(.05)
+        previous=h
+      }
+    }
+    expect(floor(500.48097,245.37737,'sedan')).toBeDefined()
+    expect(floor(1039.17568,504.04074,'moto')).toBeDefined()
+    const [x,,z]=park.route[20]!
+    expect(floor(x!,z!)).toBeDefined()
+    expect(floor(x!,z!,'pickup')).toBeUndefined()
+    expect(floor(1100,450,'pickup')).toBeUndefined()
+  }finally{engine.dispose()}
+})

@@ -49,7 +49,7 @@ export function start(canvas: HTMLCanvasElement) {
   async function init() {
     const sector = await loadSector('muelle-costanera', request.signal)
     if (request.signal.aborted) return
-    const renderer = engine = new Engine(canvas, false, {}, false)
+    const renderer = engine = new Engine(canvas, false, {useHighPrecisionMatrix:true}, false)
     graphics.detail=graphics.level=initialLevel(location.search)
     const world = createWorld(renderer)
     qualityControls(world.scene,canvas,request.signal)

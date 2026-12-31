@@ -7,6 +7,7 @@ import {vehicleAudio} from './vehicleAudio'
 import {settings} from './config'
 import {Motion,ease,clamp} from './motion'
 import pier from '../../runtime/muelle2.json'
+import {vehicleLights} from '../vehicleLights'
 import './drive.css'
 
 type Floor=ReturnType<typeof groundIndex>
@@ -33,6 +34,7 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
   const hud=document.createElement('div')
   hud.id='drive'
   hud.innerHTML='<div class="cluster"><strong></strong><small></small></div><button id="board"></button><div class="pedals"><button data-key="Space">Freno</button><button data-key="KeyQ">↓</button><button data-key="KeyF">↑</button><button data-key="KeyB">Bocina</button><button id="recover">Recuperar</button></div>'
+  const lamps=vehicleLights(camera.getScene(),manager.vehicles,hud,signal)
   hud.hidden=true
   document.querySelector('main')!.append(hud)
   signal.addEventListener('abort',()=>hud.remove())
@@ -113,6 +115,7 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
   }
   function release(){
     if(!active)return
+    lamps.clear()
     sound.clear()
     const v=active
     manager.setOccupied(v,false)
@@ -142,7 +145,9 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
       (distance,yaw,lift)=>{
         if(!distance&&yaw===m.yaw&&lift===m.lift)return true
         const next=point(p,yaw,distance,0)
-        if(next.x<s.west||next.x>s.east||next.z<s.south||next.z>s.north)return false
+        // La extensión del parque tiene su propio pavimento fuera del DSM inicial.
+        // En tierra, el índice de superficies valida tanto el centro como el perímetro.
+        if((air||boat)&&(next.x<s.west||next.x>s.east||next.z<s.south||next.z>s.north))return false
         if(boat){
           for(const a of [-.48,-.24,0,.24,.48])for(const b of [-.44,0,.44]){
             const {x,z}=point(next,yaw,a*length,b*width)
@@ -157,10 +162,14 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
             return false
           }
           let front=0,back=0,left=0,right=0
+          // Comparar la pendiente por metro de apoyo, no el desnivel de una moto
+          // aplicado a la batalla de una camioneta. El salto del centro sigue acotado.
+          const cornerLimit=Math.max(.65,.4*Math.hypot(length*.46,width*.45))
           for(const a of [-1,0,1])for(const b of [-1,1]){
             const {x,z}=point(next,yaw,a*length*.46,b*width*.45)
             const h=floor(x,z,id)
-            if(h===undefined||Math.abs(h-ground)>(air?.32:.65))return false
+            const limit=air ? .32 : a===0 ? .65 : cornerLimit
+            if(h===undefined||Math.abs(h-ground)>limit)return false
             if(a===1)front+=h
             if(a===-1)back+=h
             if(b<0)left+=h
@@ -225,7 +234,7 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
     camera.fov=ease(camera.fov,follow?.86+Math.abs(motion.speed)*.005:1.17,7,dt)
   }
   return {
-    action,recover,release,
+    action,recover,release,light:lamps.key,
     get active(){return active},
     look(dx:number,dy:number){
       orbit+=dx*settings.sensitivity
@@ -264,7 +273,9 @@ export function driving(manager:VehicleManager,floor:Floor,walker:Walker,camera:
       }
       const throttle=pad.forward+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))
       const surface=v.spec.mode==='land'?floor.materialAt(v.root.position.x,v.root.position.z,true):undefined
-      sound.update(v,m,dt,t,exiting,third,throttle,keys.has('Space')||throttle*m.speed<0,keys.has('KeyB'),surface??'')
+      const braking=keys.has('Space')||throttle*m.speed<0
+      lamps.update(v,braking,m.speed<-.05)
+      sound.update(v,m,dt,t,exiting,third,throttle,braking,keys.has('KeyB'),surface??'')
       v.actuate?.(m,t,floor)
       model?.ride(v,origin,t,knot(v),m.steer)
       view(v,third,dt)

@@ -88,8 +88,27 @@ export function landscape(scene:Scene, data:Sector, s:Surface) {
   beachDetails(scene,s,finish)
   addPaving(data.paving,s,mesh,finish)
   for(const [key,part] of Object.entries(park.layers)){
-    const positions=key==='sendero'?part.vertices.flatMap(([x,,z])=>[x!,beachHeight(s,x!,z!)+.032,z!]):part.vertices.flat()
+    // En el corte del DSM local y el regional hay pares de vértices con el
+    // mismo XZ y hasta 22 cm de diferencia. Compartir la cota de la cara P03.
+    const positions=part.vertices.flatMap(([x,y,z])=>{
+      const h=key==='sendero'?beachHeight(s,x!,z!)+.032:
+        x===s.east?s.height(x,z!)+.046:y!
+      return [x!,h,z!]
+    })
     const indices=part.indices.slice()
+    if(key==='calzada'){
+      // Junta entre el borde de P08H y el arranque de OSM 1175111763.
+      // Las normales de ambos ejes dejan una cuña de 39 cm junto a la acera.
+      const corner=part.vertices.findIndex(([x,,z])=>x===765.058&&z===412.1579)
+      const outer=part.vertices.findIndex(([x,,z])=>x===764.1288&&z===415.4483)
+      const inner=part.vertices.findIndex(([x,,z])=>x===766.3908&&z===408.9574)
+      const x=763.74201,z=415.31792
+      if(corner>=0&&outer>=0&&inner>=0){
+        for(const i of [inner,corner])positions[3*i+1]=beachHeight(s,positions[3*i]!,positions[3*i+2]!)+.018
+        indices.push(corner,outer,positions.length/3)
+        positions.push(x,beachHeight(s,x,z)+.018,z)
+      }
+    }
     if(key==='amarillo'){
       const edges=new Set<number>(),n=positions.length/3
       for(let i=0;i<indices.length;i++){

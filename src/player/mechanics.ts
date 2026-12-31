@@ -52,6 +52,8 @@ export function mechanics(id:Model,asset:AssetContainer,parts:Map<string,Transfo
     const suspension=pivot(node,center,'suspension')
     const steer=pivot(node,Vector3.Zero(),'direccion')
     const axle=pivot(node,Vector3.Zero(),'rodadura')
+    // El GLB trae -20° de dirección en los vértices delanteros, no en el nodo.
+    if(id==='pickup'&&leading)rotate(pivot(node,Vector3.Zero(),'alineación'),y,Math.PI/9)
     const fork=parts.get('fork')
     parts.set(key.replace('wheel','hub'),suspension)
     if(leading&&fork){

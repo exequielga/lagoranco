@@ -363,6 +363,10 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
         reflectedCloud=weather.z
         dirty=true
       }
+      if(scene.metadata?.navigationDirty){
+        dirty=true
+        scene.metadata.navigationDirty=false
+      }
       const jump=dirty||camera!==lastCamera||!projection.equals(lens)||warmup>0
       if(warmup>0)warmup--
       const travel=Vector3.DistanceSquared(eye,position)
@@ -394,7 +398,7 @@ export function environment(scene:Scene,lake:Mesh,shore:string,distances:string,
           if(box.maximumWorld.y<=0||!bounds.isInFrustum(planes))continue
           const {centerWorld:c,radiusWorld:r}=bounds.boundingSphere
           const distance=Math.hypot(c.x-eye.x,c.y+eye.y,c.z-eye.z)
-          if(distance-r>218||r*pixels<(tier===1?2:1)*distance)continue
+          if(distance-r>218||!m.metadata?.navigation&&r*pixels<(tier===1?2:1)*distance)continue
           list[count++]=m
         }
       }

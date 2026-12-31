@@ -1,6 +1,7 @@
 import {beachHeight} from './beach'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
+import {groupedRange,surfaceFilter} from './stability'
 import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
@@ -80,12 +81,25 @@ export function parkDetails(scene:Scene,s:Surface){
     const [x,y,z,yaw]=site as [number,number,number,number]
     const sn=Math.sin(yaw),cs=Math.cos(yaw)
     const pos=(i:number,h:number,j:number)=>new Vector3(x+i*cs+j*sn,y+h,z-i*sn+j*cs)
+    const pieces:Mesh[]=[]
     const parts=new Map<PBRMaterial,Mesh[]>()
     function box(mat:PBRMaterial,i:number,h:number,j:number,w:number,b:number,d:number,tilt=0){
       const m=CreateBox('pieza',{width:w,height:b,depth:d},scene)
       m.position.copyFrom(pos(i,h,j));m.rotation.set(0,yaw,tilt)
       if(!parts.has(mat))parts.set(mat,[])
       parts.get(mat)!.push(m)
+      return m
+    }
+    // Solo las juntas quedan a la vista entre las tablas. Evitar un segundo
+    // cerramiento continuo detrás de cada paño, también en la caseta.
+    function boards(i:number,h:number,j:number,w:number,d:number,n:number){
+      for(let k=0;k<n;k++){
+        box(wood,i,h+k*.18,j,w,.17,d)
+        if(k===n-1)break
+        const joint=box(dark,i,h+k*.18+.09,j,w-.06,.01,d-.05)
+        const normals=joint.getVerticesData('normal')!
+        joint.setIndices(Array.from(joint.getIndices()!).filter(idx=>!normals[idx*3+1]))
+      }
     }
     function block(i:number,j:number,w:number,d:number,b=2){
       const p=pos(i,b/2,j)
@@ -99,18 +113,26 @@ export function parkDetails(scene:Scene,s:Surface){
       m.position.copyFrom(pos(i,h,j));m.rotation.y=yaw
       const tex=new DynamicTexture('Letrero',{width:1024,height:Math.round(1024*b/w)},scene,true)
       draw(tex.getContext() as Brush);tex.hasAlpha=raised;tex.update()
+      surfaceFilter(tex)
+      tex.wrapU=tex.wrapV=DynamicTexture.CLAMP_ADDRESSMODE
       const mat=new PBRMaterial('Pintura de cartel',scene)
       if(raised)mat.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHATEST
       mat.metallic=0;mat.roughness=.84;mat.albedoTexture=tex;mat.emissiveTexture=tex;mat.emissiveColor.set(.28,.28,.28)
-      m.material=mat;light(m);m.addLODLevel(94,null)
+      // La pintura recibe sombra del soporte, sin proyectar una lámina sobre él.
+      mat.zOffsetUnits=-1
+      m.material=mat;m.isPickable=false;m.receiveShadows=true
+      sun.includedOnlyMeshes.push(m)
+      pieces.push(m)
+      m.freezeWorldMatrix()
     }
     function finish(label:string,range=150){
       for(const [mat,list] of parts){
         const mesh=Mesh.MergeMeshes(list,true)!
-        mesh.material=mat;mesh.name=label;light(mesh);mesh.addLODLevel(range,null);mesh.freezeWorldMatrix()
+        mesh.material=mat;mesh.name=label;light(mesh);pieces.push(mesh);mesh.freezeWorldMatrix()
       }
+      groupedRange(scene,pieces,pos(0,0,0),range)
     }
-    return {box,block,sign,finish}
+    return {box,block,sign,finish,boards}
   }
   const map=group([610.1,3.02,372.75,Math.PI-.46])
   for(const i of [-1.65,1.65])map.box(red,i,1.76,0,.21,3.7,.24)
@@ -120,13 +142,10 @@ export function parkDetails(scene:Scene,s:Surface){
   map.block(0,-.1,3.62,.36,3.5);map.finish('Mapa de la cuenca')
   const [gx,gy,gz,angle]=park.gate as [number,number,number,number]
   const gate=group([gx,gy,gz,Math.PI/2+angle])
-  gate.box(dark,-4.23,2,0,1.26,6.85,1.05)
-  gate.box(dark,0,4.47,0,9.6,1,.87)
-  for(let i=0;i<34;i++)gate.box(wood,-4.23,-.6+i*.18,0,1.32,.17,1.12)
-  for(let i=0;i<6;i++)gate.box(wood,.63,4.04+i*.18,0,8.36,.17,.92)
+  gate.boards(-4.23,-.6,0,1.32,1.12,34)
+  gate.boards(.622,4.04,0,8.376,.92,6)
   gate.block(-4.23,0,1.32,1.12,5.5)
-  gate.box(dark,3.6,1.05,1.3,3.34,4.6,4.7)
-  for(let i=0;i<24;i++)gate.box(wood,3.6,-.8+.18*i,1.3,3.41,.17,4.76)
+  gate.boards(3.6,-.8,1.3,3.41,4.76,24)
   gate.box(dark,3.6,3.48,1.3,3.72,.19,5)
   for(const i of [2.45,4.65])gate.box(dark,i,3.8,0,.13,.65,.13)
   gate.box(dark,2.65,1.29,-1.11,1.06,2.65,.1)

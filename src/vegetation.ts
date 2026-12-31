@@ -192,7 +192,9 @@ export async function vegetation(scene:Scene,s:Surface,signal:AbortSignal){
   const {tier,shadowSize}=atmosphereSettings(location.search)
   const sun=scene.getLightByName('Sol costanera') as DirectionalLight
   sun.position.set(591,152,535)
-  sun.shadowMinZ=10;sun.shadowMaxZ=450
+  // El arco dista casi 500 m del centro del mapa solar. El intervalo fijo
+  // 10–450 recortaba sus sombras según el azimut. Ajustar al renovar la caché.
+  sun.autoCalcShadowZBounds=true
   const shadow=new ShadowGenerator(shadowSize,sun)
   palms(scene,s,sun,shadow)
   shadow.bias=.0003;shadow.normalBias=.035
